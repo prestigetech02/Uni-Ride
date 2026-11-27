@@ -1,5 +1,6 @@
 
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
 
 const GREEN = "#064E3B";
 const YELLOW = "#FBBF24";
@@ -43,6 +44,22 @@ const recentBookings = [
 ];
 
 function StudentDashboard() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const displayName = user?.fullName || user?.username || "Student";
+  const initials = displayName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  async function handleLogout() {
+    await logout();
+    navigate("/login", { replace: true });
+  }
+
   return (
     <div className="min-h-screen bg-[#F7F9F6] text-slate-800 md:flex">
 
@@ -109,14 +126,19 @@ function StudentDashboard() {
         </nav>
 
         {/* Sidebar bottom */}
-        <div className="hidden border-t border-white/10 p-4 md:block">
-          <Link
-            to="/login"
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-green-100 transition hover:bg-white/10"
+        <div className="border-t border-white/10 p-4">
+          <div className="mb-3 hidden px-2 text-xs text-green-100 md:block">
+            Signed in as{" "}
+            <span className="font-bold text-white">{displayName}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-green-100 transition hover:bg-white/10"
           >
             <span>↪</span>
             Log Out
-          </Link>
+          </button>
         </div>
       </aside>
 
@@ -144,7 +166,7 @@ function StudentDashboard() {
             className="flex items-center gap-3 rounded-xl border border-green-100 bg-white p-2 pr-4 shadow-sm transition hover:shadow-md"
           >
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#064E3B] text-lg font-bold text-[#FBBF24]">
-              S
+              {initials || "S"}
             </div>
 
             <div>

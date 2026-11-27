@@ -1,1 +1,42 @@
 @import "tailwindcss";
+
+/* CFluxShuttle design tokens, read from the Figma file "CFluxShuttle".
+   Fonts: Roboto for headings, titles and buttons; DM Sans for the small 14px text (inputs, links). */
+@theme {
+  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-dm: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #03373a;
+  --color-ink-soft: #5f7274;
+  --color-primary: #056369;
+  --color-primary-dark: #044a4f;
+  --color-primary-soft: #e3f1f0;
+  --color-accent: #f4b400;
+  --color-accent-dark: #d99d00;
+  --color-link: #053336;
+  --color-placeholder: #9a9a9a;
+  --color-wash: #f9fffc;
+  --color-live: #0fbc5f;
+  --color-surface: #f4f8f7;
+  --color-line: #dce5e4;
+  --color-success: #0b8f47;
+  --color-success-soft: #e0f5e9;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fff3d6;
+  --color-danger: #b3382c;
+  --color-danger-soft: #fbe9e6;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,28 +1,50 @@
-
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import { homeForRole } from "../auth/ProtectedRoute";
+import { getApiBaseUrl } from "../api/client";
 
 export default function LoginPage() {
-  const [role, setRole] = useState('student')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  // The role toggle is part of the Figma design; the ACTUAL role always
+  // comes from the backend JWT (/auth/me/), never from this toggle.
+  const [role, setRole] = useState("student");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const navigate = useNavigate()
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   function handleLogin(event) {
-    event.preventDefault()
+    event.preventDefault();
 
-    if (!email.trim() || !password.trim()) {
-      setError('Please enter your email and password.')
-      return
+    if (!identifier.trim() || !password.trim()) {
+      setError("Please enter your email/username and password.");
+      return;
     }
 
-    setError('')
+    setError("");
+    setIsSubmitting(true);
 
-    // Temporary frontend demonstration, not real authentication.
-    navigate(role === 'student' ? '/student' : '/driver')
+    login({ identifier: identifier.trim(), password })
+      .then((user) => {
+        // Send the user wherever they were originally heading,
+        // otherwise to the home page of their server-side role.
+        const intended = location.state?.from;
+        navigate(intended && intended !== "/login" ? intended : homeForRole(user.role), {
+          replace: true,
+        });
+      })
+      .catch((apiError) => {
+        setError(apiError.message || "Login failed. Please try again.");
+      })
+      .finally(() => setIsSubmitting(false));
   }
+
+  const inputClass =
+    "w-full rounded-xl border border-slate-300 px-4 py-3 outline-none transition focus:border-[#064E3B] focus:ring-2 focus:ring-green-100";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#FFFEFA] p-4 sm:p-6">
@@ -100,19 +122,19 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Role selector */}
+          {/* Role selector (visual only — the backend decides the real role) */}
           <div className="grid grid-cols-2 rounded-xl bg-green-50 p-1">
             <button
               type="button"
               onClick={() => {
-                setRole('student')
-                setError('')
+                setRole("student");
+                setError("");
               }}
-              aria-pressed={role === 'student'}
+              aria-pressed={role === "student"}
               className={`rounded-lg py-3 text-sm font-semibold transition ${
-                role === 'student'
-                  ? 'bg-[#064E3B] text-white shadow'
-                  : 'text-slate-600 hover:bg-white'
+                role === "student"
+                  ? "bg-[#064E3B] text-white shadow"
+                  : "text-slate-600 hover:bg-white"
               }`}
             >
               Student
@@ -121,14 +143,14 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => {
-                setRole('driver')
-                setError('')
+                setRole("driver");
+                setError("");
               }}
-              aria-pressed={role === 'driver'}
+              aria-pressed={role === "driver"}
               className={`rounded-lg py-3 text-sm font-semibold transition ${
-                role === 'driver'
-                  ? 'bg-[#064E3B] text-white shadow'
-                  : 'text-slate-600 hover:bg-white'
+                role === "driver"
+                  ? "bg-[#064E3B] text-white shadow"
+                  : "text-slate-600 hover:bg-white"
               }`}
             >
               Driver
@@ -136,7 +158,7 @@ export default function LoginPage() {
           </div>
 
           <p className="mt-4 text-sm text-slate-500">
-            Logging in as{' '}
+            Logging in as{" "}
             <span className="font-bold capitalize text-[#064E3B]">
               {role}
             </span>
@@ -145,24 +167,25 @@ export default function LoginPage() {
           <form onSubmit={handleLogin} className="mt-6 space-y-5">
             <div>
               <label
-                htmlFor="email"
+                htmlFor="identifier"
                 className="mb-2 block text-sm font-semibold text-slate-700"
               >
-                Email Address
+                Email Address or Username
               </label>
 
               <input
-                id="email"
-                type="email"
-                value={email}
+                id="identifier"
+                name="identifier"
+                type="text"
+                value={identifier}
                 onChange={(event) => {
-                  setEmail(event.target.value)
-                  setError('')
+                  setIdentifier(event.target.value);
+                  setError("");
                 }}
-                placeholder="Enter your email"
-                autoComplete="email"
+                placeholder="e.g. student001 or you@school.edu"
+                autoComplete="username"
                 required
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none transition focus:border-[#064E3B] focus:ring-2 focus:ring-green-100"
+                className={inputClass}
               />
             </div>
 
@@ -176,16 +199,17 @@ export default function LoginPage() {
 
               <input
                 id="password"
+                name="password"
                 type="password"
                 value={password}
                 onChange={(event) => {
-                  setPassword(event.target.value)
-                  setError('')
+                  setPassword(event.target.value);
+                  setError("");
                 }}
                 placeholder="Enter your password"
                 autoComplete="current-password"
                 required
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none transition focus:border-[#064E3B] focus:ring-2 focus:ring-green-100"
+                className={inputClass}
               />
             </div>
 
@@ -200,9 +224,10 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#064E3B] py-3.5 font-bold text-white shadow-md transition hover:bg-[#043D2E] focus:outline-none focus:ring-2 focus:ring-[#FBBF24] focus:ring-offset-2"
+              disabled={isSubmitting}
+              className="w-full rounded-xl bg-[#064E3B] py-3.5 font-bold text-white shadow-md transition hover:bg-[#043D2E] focus:outline-none focus:ring-2 focus:ring-[#FBBF24] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Log In as {role === 'student' ? 'Student' : 'Driver'}
+              {isSubmitting ? "Logging you in…" : "Log In"}
             </button>
           </form>
 
@@ -215,14 +240,21 @@ export default function LoginPage() {
           </div>
 
           <p className="text-center text-sm text-slate-500">
-            Want to explore first?{' '}
+            New to CFluxRide?{" "}
             <Link
-              to="/"
+              to="/signup"
               className="font-semibold text-[#064E3B] underline-offset-4 hover:text-[#B77900] hover:underline"
             >
-              Back to Home
+              Create an account
             </Link>
           </p>
+
+          {!getApiBaseUrl() && (
+            <p className="mt-6 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700" role="alert">
+              API base URL is not configured. Copy <code>.env.example</code> to{" "}
+              <code>.env</code> and set <code>VITE_API_BASE_URL</code>.
+            </p>
+          )}
 
           <p className="mt-8 text-center text-xs leading-5 text-slate-400">
             By continuing, you agree to use CFluxRide responsibly
@@ -231,5 +263,5 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
-  )
+  );
 }

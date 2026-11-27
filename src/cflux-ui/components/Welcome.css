@@ -1,0 +1,202 @@
+/* CFluxShuttle Welcome — matches Figma node 135:606 */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Roboto:wght@400;500;600;800&display=swap');
+
+:root {
+  --cflux-teal: #056369;
+  --cflux-teal-dark: #053336;
+  --cflux-gold: #f4b400;
+  --cflux-grey: #9a9a9a;
+  --cflux-black: #000000;
+  --cflux-white: #ffffff;
+}
+
+.cflux-welcome {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--cflux-white);
+  font-family: 'Roboto', 'DM Sans', system-ui, sans-serif;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.cflux-welcome * {
+  box-sizing: border-box;
+}
+
+/* Header */
+.cflux-welcome__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 24px 20px 0;
+}
+
+.cflux-welcome__logo {
+  width: 143px;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.cflux-welcome__menu {
+  width: 28px;
+  height: 28px;
+  margin-top: 12px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cflux-welcome__menu img {
+  width: 24px;
+  height: 24px;
+}
+
+/* Hero copy */
+.cflux-welcome__body {
+  padding: 28px 28px 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.cflux-welcome__title {
+  margin: 0 0 16px;
+  line-height: 40px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.cflux-welcome__title-line1 {
+  display: block;
+  color: var(--cflux-teal);
+}
+
+.cflux-welcome__title-line2 {
+  display: block;
+  color: var(--cflux-gold);
+}
+
+.cflux-welcome__desc {
+  margin: 0 0 32px;
+  max-width: 320px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0.5px;
+  color: var(--cflux-black);
+}
+
+/* Buttons */
+.cflux-welcome__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 202px;
+  margin-bottom: 8px;
+}
+
+.cflux-btn {
+  height: 50px;
+  border-radius: 10px;
+  border: none;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 20px;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.cflux-btn:active {
+  transform: scale(0.98);
+}
+
+.cflux-btn--primary {
+  background: var(--cflux-gold);
+  color: var(--cflux-teal);
+}
+
+.cflux-btn--secondary {
+  background: var(--cflux-teal);
+  color: var(--cflux-white);
+  border: 1px solid #000;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+}
+
+.cflux-btn__arrow {
+  width: 20px;
+  height: 10px;
+  display: block;
+}
+
+/* Bus illustration */
+.cflux-welcome__bus-wrap {
+  position: relative;
+  width: 100%;
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-height: 200px;
+}
+
+.cflux-welcome__bus {
+  width: 88%;
+  max-width: 344px;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+/* Feature row */
+.cflux-welcome__features {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  padding: 20px 16px 36px;
+  background: var(--cflux-white);
+  position: relative;
+  z-index: 2;
+}
+
+.cflux-welcome__feature {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 92px;
+  text-align: center;
+}
+
+.cflux-welcome__feature img {
+  width: 40px;
+  height: 40px;
+}
+
+.cflux-welcome__feature span {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: 0.5px;
+  color: var(--cflux-teal);
+}

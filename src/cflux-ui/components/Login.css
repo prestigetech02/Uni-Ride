@@ -1,0 +1,234 @@
+/* CFluxShuttle Login — matches Figma node 135:78 */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Roboto:wght@400;500;600&display=swap');
+
+:root {
+  --cflux-teal: #056369;
+  --cflux-teal-dark: #053336;
+  --cflux-gold: #f4b400;
+  --cflux-grey: #9a9a9a;
+  --cflux-black: #000000;
+  --cflux-white: #ffffff;
+}
+
+.cflux-login {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fffc 100%);
+  font-family: 'Roboto', 'DM Sans', system-ui, sans-serif;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 48px 29px 0;
+}
+
+.cflux-login * {
+  box-sizing: border-box;
+}
+
+.cflux-login__logo {
+  width: 143px;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 48px;
+}
+
+.cflux-login__heading {
+  text-align: center;
+  margin: 0 0 48px;
+  width: 100%;
+  max-width: 273px;
+}
+
+.cflux-login__heading h1 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 40px;
+  color: var(--cflux-black);
+}
+
+.cflux-login__heading p {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0.5px;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.cflux-login__form {
+  width: 100%;
+  max-width: 381px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.cflux-field {
+  position: relative;
+  width: 100%;
+  height: 50px;
+  background: var(--cflux-white);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.cflux-field:focus-within {
+  border-color: var(--cflux-teal);
+}
+
+.cflux-field__icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.cflux-field input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: -0.28px;
+  color: var(--cflux-black);
+  min-width: 0;
+}
+
+.cflux-field input::placeholder {
+  color: var(--cflux-grey);
+}
+
+.cflux-field__toggle {
+  border: none;
+  background: transparent;
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  color: var(--cflux-grey);
+}
+
+.cflux-login__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0 20px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.28px;
+}
+
+.cflux-login__remember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--cflux-grey);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cflux-login__remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--cflux-teal);
+  cursor: pointer;
+}
+
+.cflux-login__forgot {
+  color: var(--cflux-teal-dark);
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+.cflux-login__forgot:hover {
+  text-decoration: underline;
+}
+
+.cflux-login__submit {
+  width: 100%;
+  height: 50px;
+  border: none;
+  border-radius: 10px;
+  background: var(--cflux-teal);
+  color: var(--cflux-white);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.cflux-login__submit:active {
+  opacity: 0.92;
+}
+
+.cflux-login__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: var(--cflux-black);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+}
+
+.cflux-login__divider::before,
+.cflux-login__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.cflux-login__footer {
+  text-align: center;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.28px;
+  color: var(--cflux-black);
+  margin-bottom: 16px;
+}
+
+.cflux-login__footer a,
+.cflux-login__footer button {
+  color: var(--cflux-teal-dark);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+.cflux-login__bus {
+  width: 78%;
+  max-width: 344px;
+  margin-top: auto;
+  margin-bottom: 0;
+  object-fit: contain;
+  display: block;
+}

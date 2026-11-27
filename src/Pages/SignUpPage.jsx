@@ -1,6 +1,8 @@
 
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { homeForRole } from '../auth/ProtectedRoute'
 
 export default function SignUpPage() {
   const [role, setRole] = useState('student')
@@ -16,8 +18,10 @@ export default function SignUpPage() {
     confirmPassword: '',
   })
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const navigate = useNavigate()
+  const { register, login } = useAuth()
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -64,8 +68,55 @@ export default function SignUpPage() {
       return
     }
 
-    // Frontend demonstration only; no account is saved yet.
-    navigate(role === 'student' ? '/student' : '/driver')
+    // Build the payload the backend expects.
+    // NOTE: field names follow Django snake_case convention — if the
+    // register serializer uses different keys, adjust `payload` below
+    // (the error message from the API will tell you exactly which).
+    const [firstName, ...restOfName] = formData.fullName.trim().split(/\s+/)
+    const lastName = restOfName.join(' ')
+
+    const payload = {
+      username: formData.studentId.trim() || formData.driverId.trim() || formData.email.split('@')[0],
+      email: formData.email.trim(),
+      first_name: firstName,
+      last_name: lastName,
+      full_name: formData.fullName.trim(),
+      phone_number: formData.phone.trim(),
+      password: formData.password,
+      password2: formData.confirmPassword,
+      role: role === 'student' ? 'STUDENT' : 'DRIVER',
+    }
+
+    if (role === 'student') {
+      payload.matric_number = formData.studentId.trim()
+      payload.student_id = formData.studentId.trim()
+      payload.department = formData.department.trim()
+      if (formData.level) payload.level = formData.level
+    } else {
+      payload.driver_id = formData.driverId.trim()
+    }
+
+    setError('')
+    setIsSubmitting(true)
+
+    register(payload)
+      .then(async () => {
+        // Account created → sign the user straight in.
+        try {
+          const user = await login({
+            identifier: payload.username || payload.email,
+            password: formData.password,
+          })
+          navigate(homeForRole(user.role), { replace: true })
+        } catch {
+          // Registration worked but auto-login failed → send to login page.
+          navigate('/login', { replace: true })
+        }
+      })
+      .catch((apiError) => {
+        setError(apiError.message || 'Registration failed. Please try again.')
+      })
+      .finally(() => setIsSubmitting(false))
   }
 
   const inputClass =
@@ -355,9 +406,12 @@ export default function SignUpPage() {
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#FBBF24] py-3.5 font-bold text-[#064E3B] shadow-sm transition hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-[#064E3B] focus:ring-offset-2"
+              disabled={isSubmitting}
+              className="w-full rounded-xl bg-[#FBBF24] py-3.5 font-bold text-[#064E3B] shadow-sm transition hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-[#064E3B] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Create {role === 'student' ? 'Student' : 'Driver'} Account
+              {isSubmitting
+                ? 'Creating your account…'
+                : `Create ${role === 'student' ? 'Student' : 'Driver'} Account`}
             </button>
           </form>
 
