@@ -13,7 +13,7 @@ import { AuthHeading, AuthInput, AuthScreen, Checkbox, Divider, FormError } from
 const variants = {
   student: { title: "Welcome back!", subtitle: "Log in to book your campus shuttle", idLabel: "Matriculation number", idIcon: GraduationCap, submit: "Log In", bus: true, allowedRoles: ["STUDENT"] },
   driver: { title: "Driver Login", subtitle: "Sign in to access your dashboard", idLabel: "Driver ID", idIcon: UserRound, submit: "Log In", bus: true, allowedRoles: ["DRIVER"] },
-  admin: { title: "Admin Portal", subtitle: "Sign in to manage the campus shuttle system", idLabel: "Admin Email", idIcon: Mail, submit: "Sign In", bus: false, allowedRoles: ["TRANSPORT_ADMIN", "MAIN_ADMIN"] },
+  admin: { title: "Admin Portal", subtitle: "Sign in to manage the campus shuttle system", idLabel: "Admin username", idIcon: Mail, submit: "Sign In", bus: false, allowedRoles: ["TRANSPORT_ADMIN", "MAIN_ADMIN"] },
 };
 
 export default function LoginPage({ variant = "student" }) {
@@ -31,7 +31,9 @@ export default function LoginPage({ variant = "student" }) {
   async function onSubmit({ identifier, password }) {
     setError("");
     try {
-      // The backend login uses "username". TODO: confirm with the backend dev that matric number, driver ID and admin email all go in this field.
+      // The backend's only login field is "username" (TokenObtainPair). Matric
+      // number, driver ID and admin username all go in it; an admin email works
+      // only if the account's username is that email.
       const me = await login({ username: identifier.trim(), password });
       if (!v.allowedRoles.includes(me.role)) {
         navigate(HOME_BY_ROLE[me.role] || "/", { replace: true });
@@ -53,7 +55,7 @@ export default function LoginPage({ variant = "student" }) {
           icon={v.idIcon}
           label={v.idLabel}
           textOffset={69}
-          type={variant === "admin" ? "email" : "text"}
+          type="text"
           autoComplete="username"
           error={errors.identifier && `Enter your ${v.idLabel.toLowerCase()}.`}
           {...register("identifier", { required: true })}

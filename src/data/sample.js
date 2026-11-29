@@ -74,3 +74,7 @@ export const driverScheduleSample = [
 ];
 
 export const driverProfileSample = { name: "John Doe", driverId: "DRV-1024", vehicle: "Toyota Hiace - LAG123XY" };
+
+export const studentHomeSample = { nearbyMinutes: 5 };
+export const liveTripSample = { minutes: 2, stop: "Main Gate" };
+export const trackingSample = { shuttle: "Shuttle 001", status: "On Route", nextStop: "Library", eta: "5 min" };

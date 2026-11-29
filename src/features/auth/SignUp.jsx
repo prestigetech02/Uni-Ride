@@ -1,16 +1,39 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, GraduationCap, Lock, Mail, UserRound } from "lucide-react";
-import { Button } from "../../components/ui";
+import { ArrowRight, Building2, ChevronDown, GraduationCap, Lock, Mail, UserRound } from "lucide-react";
+import { Button, cn } from "../../components/ui";
 import { authApi } from "../../api/auth";
+import { useUniversities } from "../../hooks/api";
 import { AuthHeading, AuthInput, AuthScreen, Checkbox, Divider, FormError } from "./AuthParts";
+
+// Select styled exactly like AuthInput (same 50px box, 10px radius, label-as-placeholder).
+function AuthSelect({ icon: Icon = Building2, label, error, className, children, ...props }) {
+  return (
+    <div className={className}>
+      <div className={cn("relative h-[50px] rounded-[10px] border bg-white focus-within:outline-2 focus-within:outline-primary", error ? "border-danger" : "border-black/10")}>
+        <Icon className="absolute left-[20px] top-1/2 size-5 -translate-y-1/2 text-[#8c8c8c]" strokeWidth={1.6} aria-hidden="true" />
+        <select
+          aria-label={label}
+          style={{ paddingLeft: 59 }}
+          className="absolute inset-0 w-full appearance-none rounded-[10px] bg-transparent pr-10 font-dm text-[14px] tracking-[-0.28px] text-ink outline-none"
+          {...props}
+        >
+          {children}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-[18px] top-1/2 size-4 -translate-y-1/2 text-[#8c8c8c]" aria-hidden="true" />
+      </div>
+      {error && <p className="mt-1 font-dm text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
 
 // Spacing is read from the Figma "Sign up" frame: left-aligned heading, 381px wide fields, 50px high.
 // Gaps between fields: 16, 16, 18, 15, 19. Info box: 10px radius, 25% tint of #c3e0e0.
 export default function SignUp() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
+  const universitiesQ = useUniversities(true);
   const {
     register,
     handleSubmit,
@@ -21,7 +44,9 @@ export default function SignUp() {
   async function onSubmit(values) {
     setError("");
     try {
-      // TODO(swagger): confirm these field names. The backend login uses "username", so the matric number is sent as username for now.
+      // Field names come from StudentRegistration in the live schema. `university`
+      // is optional there but required in practice: without it every list endpoint
+      // returns [] for the new student.
       await authApi.register({
         username: values.matric.trim(),
         email: values.email.trim(),
@@ -29,8 +54,11 @@ export default function SignUp() {
         last_name: values.lastName.trim(),
         password: values.password,
         password_confirm: values.confirm,
+        university: Number(values.university),
       });
-      navigate("/verify", { state: { email: values.email.trim(), purpose: "signup" } });
+      // This backend has no verify-email endpoint, so go straight to the success
+      // screen. The account is usable immediately; is_verified stays false.
+      navigate("/success?type=account", { replace: true });
     } catch (err) {
       setError(err.message);
     }
@@ -52,6 +80,20 @@ export default function SignUp() {
           {...register("email", { required: true, pattern: /^\S+@\S+\.\S+$/ })}
         />
         <AuthInput className="mt-[18px]" icon={GraduationCap} label="Matriculation number" textOffset={62} error={errors.matric && "Enter your matriculation number."} {...register("matric", { required: true })} />
+        <AuthSelect
+          className="mt-[15px]"
+          label="University"
+          error={errors.university && "Choose your university."}
+          {...register("university", { required: true })}
+        >
+          <option value="">{universitiesQ.isPending ? "Loading universities…" : "Choose your university"}</option>
+          {(universitiesQ.data || []).map((u) => (
+            <option key={u.id} value={u.id}>{u.name}</option>
+          ))}
+        </AuthSelect>
+        {universitiesQ.isError && (
+          <p className="mt-1 font-dm text-sm text-danger">Could not load the university list. Check your connection and reload.</p>
+        )}
         <AuthInput
           className="mt-[15px]"
           icon={Lock}
@@ -98,7 +140,7 @@ export default function SignUp() {
           <Mail className="size-4 text-primary" strokeWidth={1.8} aria-hidden="true" />
         </span>
         <p className="font-dm text-[14px] leading-5 tracking-[-0.28px] text-primary">
-          we’ll send a verification code to your email for account verification. Your account may also require approval before you can access the shuttle service.
+          Use your real matric number and university. Your account may also require approval before you can access the shuttle service.
         </p>
       </div>
     </AuthScreen>

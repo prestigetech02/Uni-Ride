@@ -20,6 +20,12 @@ export default function ForgotPassword() {
     try {
       await authApi.requestPasswordReset({ email: email.trim() });
     } catch (err) {
+      // This backend has no password-reset endpoint (404). Say so instead of
+      // sending the person to a verification screen that cannot work.
+      if (err.status === 404 || err.status === 405) {
+        setError("Password reset is not available on this backend yet. Ask your transport admin to reset your password.");
+        return;
+      }
       // The backend should not reveal whether an email exists, so only real failures (network, server) stop the flow.
       if (err.status === 0 || err.status >= 500) {
         setError(err.message);

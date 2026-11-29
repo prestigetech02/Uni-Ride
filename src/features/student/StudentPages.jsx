@@ -1,27 +1,99 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import QRCode from "react-qr-code";
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, CreditCard, Download, Info, Landmark,
   MapPin, Search, Share2, ShieldCheck, Smartphone, Ticket, Wallet, X, BusFront, ClipboardCheck,
 } from "lucide-react";
-import { AppScreen, NotConnected, SegmentTabs, cardClass } from "../../components/mobile";
-import { cn } from "../../components/ui";
-import { routesSample, ticketSample, USE_SAMPLE } from "../../data/sample";
+import { AppScreen, NotConnected, Pill, SegmentTabs, cardClass } from "../../components/mobile";
+import { cn, EmptyState, ErrorState, LoadingState } from "../../components/ui";
+import { routesSample, studentHomeSample, ticketSample, USE_SAMPLE } from "../../data/sample";
+import { useAuth } from "../../context/AuthContext";
+import { useBookings, useRoutes, useTrips } from "../../hooks/api";
+import { formatDateTime, formatTime, humanize } from "../../lib/format";
+import { MapPreview } from "../../components/MapPreview";
+import { Bell, History, Route as RouteIcon } from "lucide-react";
 import { AuthBackdrop, AuthScreen, Logo } from "../auth/AuthParts";
 
 const label = "text-[12px] leading-4 tracking-[0.4px] text-[rgba(3,55,58,0.5)]";
 const value = "text-[16px] font-medium leading-6 tracking-[0.5px] text-ink";
+const routeColors = ["#056369", "#f4b400", "#004cff", "#ff0004", "#7a3bb5", "#2e7d5b"];
+
+// A booking status is an enum, never a label. Map it to the existing pill tones.
+const bookingTone = { CONFIRMED: "green", COMPLETED: "blue", CANCELLED: "red", NO_SHOW: "grey" };
+
+// Shown when the backend has no endpoint for a feature. Better than an empty screen.
+function Unavailable({ title, message }) {
+  return <EmptyState title={title} message={message} />;
+}
+
+function UniversityNotice() {
+  const { user } = useAuth();
+  if (user?.university) return null;
+  return (
+    <div className="mt-4 rounded-[10px] border border-[#f4b400]/40 bg-[#fff8d6] px-3 py-2 text-[10px] leading-4 text-ink">
+      Your account is not linked to a university yet, so routes and trips may be empty. Ask your transport admin to set it on your account.
+    </div>
+  );
+}
+
+function nextTrip(trips = []) {
+  const now = Date.now();
+  return trips
+    .filter((t) => ["SCHEDULED", "BOARDING"].includes(t.status) && new Date(t.departure_time).getTime() >= now)
+    .sort((a, b) => new Date(a.departure_time) - new Date(b.departure_time))[0];
+}
+
+// API Route -> the shape the Figma card expects.
+function toRouteRow(route, index, trips) {
+  const stops = [...(route.stops || [])].sort((a, b) => a.sequence - b.sequence);
+  const from = stops[0]?.name || route.name;
+  const to = stops.length > 1 ? stops[stops.length - 1].name : route.university_name || "—";
+  const next = nextTrip(trips.filter((t) => t.route_id === route.id));
+  return {
+    id: route.id,
+    badge: route.code || `Route ${index + 1}`,
+    color: routeColors[index % routeColors.length],
+    from,
+    to,
+    departs: next ? formatTime(next.departure_time) : "—",
+    arrives: next ? formatTime(next.arrival_time) : "—",
+    status: route.status,
+    name: route.name,
+  };
+}
 
 // ---------- Routes & schedule (measured from Figma frame 178:477) ----------
 export function RoutesSchedule() {
   const [filter, setFilter] = useState("All Routes");
   const [query, setQuery] = useState("");
-  const rows = USE_SAMPLE ? routesSample : null; // TODO(api): GET routes with next departure and estimated arrival
+  const routesQ = useRoutes(!USE_SAMPLE);
+  const tripsQ = useTrips(!USE_SAMPLE);
 
-  const shown = rows?.filter((r) => {
-    const text = `${r.from} ${r.to} ${r.badge}`.toLowerCase();
-    return (filter === "All Routes" || text.includes(filter.toLowerCase())) && text.includes(query.toLowerCase());
+  if (!USE_SAMPLE && (routesQ.isPending || tripsQ.isPending)) {
+    return (
+      <AppScreen title="Routes & schedule">
+        <LoadingState label="Loading routes" />
+      </AppScreen>
+    );
+  }
+  if (!USE_SAMPLE && routesQ.isError) {
+    return (
+      <AppScreen title="Routes & schedule">
+        <ErrorState error={routesQ.error} onRetry={routesQ.refetch} title="Couldn't load routes" />
+      </AppScreen>
+    );
+  }
+
+  const routes = USE_SAMPLE ? routesSample : routesQ.data || [];
+  const trips = USE_SAMPLE ? [] : tripsQ.data || [];
+  const rows = USE_SAMPLE ? routes : routes.map((r, i) => toRouteRow(r, i, trips));
+
+  const shown = rows.filter((r) => {
+    const isActive = r.status ? r.status === "ACTIVE" : true;
+    const matchesTab = filter === "All Routes" || (filter === "Active" ? isActive : !isActive);
+    const text = `${r.from} ${r.to} ${r.badge} ${r.name || ""}`.toLowerCase();
+    return matchesTab && text.includes(query.toLowerCase());
   });
 
   return (
@@ -36,11 +108,16 @@ export function RoutesSchedule() {
           className="w-full bg-transparent text-base font-medium tracking-[0.5px] text-ink outline-none placeholder:text-ink/50"
         />
       </div>
-      <SegmentTabs className="mt-5" tabs={["All Routes", "North Campus", "Main Campus"]} value={filter} onChange={setFilter} />
+      <UniversityNotice />
+      <SegmentTabs className="mt-5" tabs={["All Routes", "Active", "Inactive"]} value={filter} onChange={setFilter} />
       <div className="mt-5 flex flex-col gap-[18px]">
-        {!shown && <NotConnected what="Routes" />}
-        {shown?.length === 0 && <p className="py-8 text-center text-sm text-ink-soft">No routes match your search.</p>}
-        {shown?.map((r) => (
+        {shown.length === 0 && (
+          <EmptyState
+            title={rows.length ? "No routes match your search" : "No routes yet"}
+            message={rows.length ? "Try a different route or clear the search." : "Your transport admin has not added routes for your university yet."}
+          />
+        )}
+        {shown.map((r) => (
           <Link key={r.id} to={`/student/routes/${r.id}`} className={cn(cardClass, "relative block px-[17px] py-[9px]")}>
             <span className="flex h-7 w-[84px] items-center justify-center rounded-[12px] font-dm text-[14px] font-medium tracking-[-0.28px] text-white" style={{ background: r.color }}>
               {r.badge}
@@ -77,10 +154,13 @@ const methods = [
   { id: "wallet", title: "Wallet", note: "Pay with your e-wallet", icon: Wallet },
 ];
 
+const PAYMENT_MISSING =
+  "This backend has no payment endpoint and trips have no fare field yet, so there is nothing to charge. Ask your transport admin how payment is collected for now.";
+
 export function PaymentMethod() {
   const navigate = useNavigate();
   const [method, setMethod] = useState("bank");
-  const total = USE_SAMPLE ? "N600.00" : null; // TODO(api): amount comes from the held booking
+  const total = USE_SAMPLE ? "N600.00" : null;
 
   return (
     <main className="relative min-h-dvh overflow-hidden bg-white">
@@ -90,7 +170,7 @@ export function PaymentMethod() {
           <ArrowLeft className="size-5" aria-hidden="true" /> Payment Method
         </button>
         {!total ? (
-          <NotConnected what="Payment" />
+          <Unavailable title="Payments aren't connected" message={PAYMENT_MISSING} />
         ) : (
           <>
             <div className="mt-5 flex h-[42px] items-center justify-between rounded-[8px] bg-[#e2efec] px-4 text-[14px] text-ink">
@@ -150,12 +230,12 @@ export function BankTransfer() {
     return () => clearInterval(t);
   }, []);
   const clock = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-  const account = USE_SAMPLE ? { bank: "Access Bank", number: "1234567890", amount: "600" } : null; // TODO(api): account details come from the payment provider
+  const account = USE_SAMPLE ? { bank: "Access Bank", number: "1234567890", amount: "600" } : null;
 
   return (
     <AuthScreen bus={false} logoTop={30} padX={14}>
       {!account ? (
-        <NotConnected what="Bank transfer details" />
+        <Unavailable title="Bank transfer details aren't available" message={PAYMENT_MISSING} />
       ) : (
         <>
           <div className="mt-2 flex items-center rounded-[10px] border border-black/10 bg-white px-3 py-2 text-[11px] text-ink shadow-sm">
@@ -208,10 +288,9 @@ export function BankTransfer() {
 // ---------- Processing payment ----------
 export function Processing() {
   const navigate = useNavigate();
-  const amount = USE_SAMPLE ? "₦550.00" : null; // TODO(api): amount from the booking being paid
+  const amount = USE_SAMPLE ? "₦550.00" : null;
   useEffect(() => {
-    // Demo only: with sample data, move on after 3 seconds. With the real API, poll the booking status instead and
-    // go to the success page only when the backend says it is paid.
+    // Demo only. With the real API there is no payment status to poll, so the screen never advances on its own.
     if (!USE_SAMPLE) return undefined;
     const t = setTimeout(() => navigate("/student/booking-success", { replace: true }), 3000);
     return () => clearTimeout(t);
@@ -238,7 +317,9 @@ export function Processing() {
             </p>
           </>
         ) : (
-          <NotConnected what="Payment progress" />
+          <div className="mt-6 w-full max-w-[360px] rounded-xl bg-white py-2 text-ink">
+            <Unavailable title="No payment to process" message={PAYMENT_MISSING} />
+          </div>
         )}
       </div>
     </main>
@@ -259,16 +340,39 @@ function DetailRow({ icon: Icon, name, children }) {
 }
 
 export function PaymentSuccess() {
-  const t = USE_SAMPLE ? ticketSample : null; // TODO(api): the confirmed booking
+  const location = useLocation();
+  const bookingsQ = useBookings(!USE_SAMPLE);
+  const ref = new URLSearchParams(location.search).get("ref");
+  const list = bookingsQ.data || [];
+  const booking = list.find((b) => b.booking_reference === ref) || list[0];
+
+  if (!USE_SAMPLE && bookingsQ.isPending) {
+    return (
+      <AuthScreen bus={false} logoTop={20} padX={14}>
+        <LoadingState label="Loading your booking" />
+      </AuthScreen>
+    );
+  }
+
+  const t = USE_SAMPLE
+    ? ticketSample
+    : booking && {
+        reference: booking.booking_reference,
+        route: booking.route_name,
+        when: formatDateTime(booking.booked_at),
+        shuttle: booking.vehicle_registration,
+        total: "—",
+      };
+
   return (
     <AuthScreen bus={false} logoTop={20} padX={14}>
       {!t ? (
-        <NotConnected what="Your booking" />
+        <Unavailable title="No confirmed booking yet" message="There is no payment status on this backend, so this screen opens from a real booking reference only." />
       ) : (
         <div className="flex flex-col items-center pt-2 text-center">
           <CheckCircle2 className="size-14 text-primary" aria-hidden="true" />
-          <h1 className="mt-2 text-[20px] font-medium text-ink">Payment Successful</h1>
-          <p className="text-[9px] text-ink-soft">Your Shuttle has been booked</p>
+          <h1 className="mt-2 text-[20px] font-medium text-ink">Booking Confirmed</h1>
+          <p className="text-[9px] text-ink-soft">Your shuttle seat has been booked</p>
           <div className="mt-4 w-full rounded-[10px] bg-[#dcefe8] py-2">
             <p className="text-[9px] text-ink-soft">Booking Reference</p>
             <p className="flex items-center justify-center gap-2 text-[18px] font-semibold text-primary">{t.reference} <CopyButton text={t.reference} label="Copy booking reference" /></p>
@@ -279,10 +383,10 @@ export function PaymentSuccess() {
             <DetailRow icon={BusFront} name="Shuttle Number">{t.shuttle}</DetailRow>
             <DetailRow icon={ClipboardCheck} name="Total Paid">{t.total}</DetailRow>
             <div className="mb-2 flex items-center justify-between rounded-md bg-surface px-2 py-1 text-[8px] text-ink-soft">
-              Payment Status <span className="rounded-full bg-[#dcefe8] px-2 text-[#2a9d5c]">Completed</span>
+              Payment Status <span className="rounded-full bg-[#f4b400] px-2 text-white">{USE_SAMPLE ? "Completed" : "Not tracked"}</span>
             </div>
           </div>
-          <Link to="/student/ticket" className="mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#f2cf3a] text-[11px] font-medium text-ink">
+          <Link to={`/student/ticket${t.reference ? `?ref=${encodeURIComponent(t.reference)}` : ""}`} className="mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#f2cf3a] text-[11px] font-medium text-ink">
             <Ticket className="size-4" aria-hidden="true" /> View my Ticket
           </Link>
           <Link to="/student" className="mb-6 mt-2 flex h-9 w-full items-center justify-center rounded-md bg-[#e4e4e4] text-[11px] font-medium text-ink">
@@ -296,11 +400,36 @@ export function PaymentSuccess() {
 
 // ---------- My ticket ----------
 export function MyTicket() {
-  const t = USE_SAMPLE ? ticketSample : null; // TODO(api): GET /student/tickets/{id}/ — the QR payload is an opaque token from the server
+  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const bookingsQ = useBookings(!USE_SAMPLE);
+  const list = bookingsQ.data || [];
+  const ref = params.get("ref");
+  const booking = list.find((b) => b.booking_reference === ref) || list[0];
+
+  if (!USE_SAMPLE && bookingsQ.isPending) {
+    return (
+      <AppScreen title="My Ticket">
+        <LoadingState label="Loading your ticket" />
+      </AppScreen>
+    );
+  }
+
+  const t = USE_SAMPLE
+    ? ticketSample
+    : booking && {
+        reference: booking.booking_reference,
+        route: booking.route_name,
+        when: formatDateTime(booking.booked_at),
+        shuttle: booking.vehicle_registration,
+        passenger: [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username || "—",
+        status: booking.status,
+      };
+
   return (
     <AppScreen title="My Ticket">
       {!t ? (
-        <NotConnected what="Your ticket" />
+        <Unavailable title="No ticket yet" message="A ticket appears here after a booking is created for your account." />
       ) : (
         <div className="rounded-[10px] border border-black/10 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
@@ -311,13 +440,18 @@ export function MyTicket() {
                 <p className="text-[8px] text-ink-soft">Campus Shuttle Ticket</p>
               </div>
             </div>
-            <span className="rounded-md bg-primary px-3 py-0.5 text-[9px] font-medium text-white">Paid</span>
+            {USE_SAMPLE ? (
+              <span className="rounded-md bg-primary px-3 py-0.5 text-[9px] font-medium text-white">Paid</span>
+            ) : (
+              <Pill tone={bookingTone[t.status] || "grey"} className="text-[9px]">{humanize(t.status)}</Pill>
+            )}
           </div>
           <div className="mt-4 flex justify-center">
             <QRCode value={t.reference} size={120} aria-label={`Ticket QR code for ${t.reference}`} />
           </div>
           <p className="mt-2 text-center text-[9px] text-ink-soft">Booking Reference</p>
           <p className="text-center text-[18px] font-bold text-ink">{t.reference}</p>
+          <p className="mt-1 text-center text-[8px] text-ink-soft">This code identifies the booking. Boarding validation is not available on this backend yet.</p>
           <div className="mt-3 divide-y divide-black/5">
             <DetailRow icon={MapPin} name="Route">{t.route}</DetailRow>
             <DetailRow icon={CalendarDays} name="Date & Time">{t.when}</DetailRow>
@@ -339,3 +473,122 @@ export function MyTicket() {
     </AppScreen>
   );
 }
+
+// ---------- Student home (read from Figma frame 135:354) ----------
+export function StudentHome() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const tripsQ = useTrips(!USE_SAMPLE);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const near = USE_SAMPLE ? studentHomeSample : null;
+  const next = USE_SAMPLE ? null : nextTrip(tripsQ.data || []);
+  const fields = [{ icon: MapPin, label: "Pick up location" }, { icon: MapPin, label: "Destination" }, { icon: CalendarDays, label: "Choose date & time" }];
+  const actions = [
+    { to: "/student/track", label: "Track shuttle", icon: BusFront },
+    { to: "/student/routes", label: "Routes & Schedule", icon: RouteIcon },
+    { to: "/student/bookings", label: "My Bookings", icon: Ticket },
+    { to: "/student/bookings", label: "Ride History", icon: History },
+  ];
+  return (
+    <div className="min-h-dvh bg-[#073538]">
+      <header className="text-white">
+        <div className="relative mx-auto w-full max-w-[440px] px-[26px] pb-6 pt-[70px]">
+          <button type="button" aria-label="Notifications" className="absolute right-[34px] top-[46px]">
+            <Bell className="size-5" strokeWidth={1.6} />
+            <span className="absolute right-0 top-0 size-1.5 rounded-full bg-accent" />
+          </button>
+          <div className="flex items-center gap-3">
+            <span className="grid size-[58px] shrink-0 place-items-center rounded-full bg-[#e3f1ee] text-xl font-medium text-ink">
+              {(user?.first_name?.[0] || "S").toUpperCase()}
+            </span>
+            <div>
+              <p className="text-[12px]">{greeting}</p>
+              <p className="text-[22px] font-bold leading-7">{user?.first_name || "Student"} <span aria-hidden="true">👋</span></p>
+              <p className="text-[11px]">{user?.university_name || "University not set"}</p>
+            </div>
+          </div>
+        </div>
+      </header>
+      <div className="min-h-[calc(100dvh-170px)] rounded-t-[20px] bg-white pb-[100px] pt-5">
+        <div className="mx-auto w-full max-w-[440px] px-[26px]">
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-full bg-[#dff1ea] text-primary"><BusFront className="size-6" aria-hidden="true" /></span>
+            <h2 className="text-[18px] font-medium text-ink">Where are you heading?</h2>
+          </div>
+          <div className="mt-4 flex flex-col gap-2">
+            {fields.map(({ icon: Icon, label: text }) => (
+              <button key={text} type="button" onClick={() => navigate("/student/routes")} className="flex h-10 w-full items-center gap-3 rounded-lg border border-black/25 px-3 text-left text-[12px] text-ink-soft">
+                <Icon className="size-4 text-black" aria-hidden="true" />
+                <span className="flex-1">{text}</span>
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => navigate("/student/routes")} className="relative mt-3 flex h-11 w-full items-center justify-center rounded-lg bg-[#f7d000] text-[14px] font-semibold text-ink">
+            <BusFront className="absolute left-4 size-5 text-primary" aria-hidden="true" />
+            Book a Shuttle
+            <ArrowRight className="absolute right-4 size-5" aria-hidden="true" />
+          </button>
+
+          {USE_SAMPLE && near && (
+            <Link to="/student/track" className="mt-5 block rounded-xl bg-[#e6f4ee] p-3">
+              <div className="flex items-center gap-3">
+                <span className="grid size-9 place-items-center rounded-full bg-white text-primary"><BusFront className="size-5" aria-hidden="true" /></span>
+                <div className="flex-1">
+                  <p className="flex items-center gap-1.5 text-[12px] font-bold text-primary"><span className="size-1.5 rounded-full bg-[#2a9d5c]" /> Shuttle nearby</p>
+                  <p className="text-[10px] text-ink-soft">Arrives in {near.nearbyMinutes} min</p>
+                </div>
+                <ChevronRight className="size-4 text-ink-soft" aria-hidden="true" />
+              </div>
+              <MapPreview eta={`${near.nearbyMinutes} min`} className="mt-3 h-[110px] rounded-lg" />
+            </Link>
+          )}
+
+          {!USE_SAMPLE && (
+            <div className="mt-5 rounded-xl bg-[#e6f4ee] p-3">
+              {tripsQ.isPending ? (
+                <LoadingState label="Finding the next shuttle" />
+              ) : tripsQ.isError ? (
+                <ErrorState error={tripsQ.error} onRetry={tripsQ.refetch} title="Couldn't load trips" />
+              ) : next ? (
+                <Link to="/student/routes" className="block">
+                  <div className="flex items-center gap-3">
+                    <span className="grid size-9 place-items-center rounded-full bg-white text-primary"><BusFront className="size-5" aria-hidden="true" /></span>
+                    <div className="flex-1">
+                      <p className="flex items-center gap-1.5 text-[12px] font-bold text-primary">
+                        <span className="size-1.5 rounded-full bg-[#2a9d5c]" /> Next shuttle
+                      </p>
+                      <p className="text-[10px] text-ink-soft">{next.route_name} · {formatTime(next.departure_time)}</p>
+                      <p className="text-[10px] text-ink-soft">{next.available_seats} seats left · {next.vehicle_registration}</p>
+                    </div>
+                    <ChevronRight className="size-4 text-ink-soft" aria-hidden="true" />
+                  </div>
+                </Link>
+              ) : (
+                <p className="px-1 py-2 text-[10px] text-ink-soft">No upcoming trips yet. Routes appear here once your transport admin adds a schedule.</p>
+              )}
+            </div>
+          )}
+
+          <div className="mb-3 mt-5 flex items-center justify-between">
+            <h2 className="text-[13px] font-bold text-ink">Quick Actions</h2>
+            <Link to="/student/routes" className="text-[11px] font-medium text-primary">See all</Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {actions.map(({ to, label: text, icon: Icon }) => (
+              <Link key={text} to={to} className="flex h-12 items-center gap-2 rounded-lg bg-[#e6f4ee] px-3 text-[11px] text-ink">
+                <span className="grid size-7 place-items-center rounded-md bg-white/70 text-primary"><Icon className="size-4" aria-hidden="true" /></span>
+                <span className="flex-1">{text}</span>
+                <ChevronRight className="size-3 text-ink-soft" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Re-export so existing imports keep working.
+export { NotConnected };
