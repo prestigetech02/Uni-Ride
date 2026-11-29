@@ -14,7 +14,7 @@ export const ticketSample = {
   route: "North Campus → Main Gate",
   when: "Mon, 16 Nov 2026  9:00AM",
   shuttle: "CFR-03",
-  total: "N550.00",
+  total: "₦550.00",
   passenger: "1 Student",
 };
 

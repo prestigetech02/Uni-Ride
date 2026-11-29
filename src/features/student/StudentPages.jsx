@@ -160,7 +160,7 @@ const PAYMENT_MISSING =
 export function PaymentMethod() {
   const navigate = useNavigate();
   const [method, setMethod] = useState("bank");
-  const total = USE_SAMPLE ? "N600.00" : null;
+  const total = USE_SAMPLE ? "₦600.00" : null;
 
   return (
     <main className="relative min-h-dvh overflow-hidden bg-white">
