@@ -60,8 +60,9 @@ VehicleAssignmentStatusEnum  ACTIVE | INACTIVE
 
 ## 2. Screen → endpoint → fields
 
-`—` = the backend has no field/endpoint for that column. Screens marked
-**placeholder** were never built (Figma screenshots still needed).
+`—` = the backend has no field/endpoint for that column. Every screen is now
+built; the seven that were placeholders follow the wireframe layouts the client
+approved on 2026-11-30, so their colours/spacing still need a hi-fi Figma check.
 
 ### Auth
 
@@ -80,22 +81,22 @@ VehicleAssignmentStatusEnum  ACTIVE | INACTIVE
 |---|---|---|
 | Student home | `GET /trips/` + `GET /auth/me/` | `route_name, departure_time, arrival_time, available_seats, status, vehicle_registration`; user `first_name, university_name` |
 | Routes & schedule | `GET /routes/routes/` + `GET /trips/` | route `id, name, code, description, status, stops[]`; trip `route_id, departure_time, arrival_time, status` |
-| Route details & map | **placeholder** | `GET /routes/routes/{id}/` + `/routes/stops/` ready |
-| Confirm ride | **placeholder** | `POST /bookings/` exists but writable payload is undocumented (see §3.1) |
+| Route details & map | `GET /routes/routes/{id}/` + `GET /trips/` | route `name, code, description, status, stops[]` (`name, sequence, is_pickup_point, is_dropoff_point`); departures filtered by `route_id`; map is illustrative (no coordinates endpoint) |
+| Confirm ride | `GET /trips/` | `vehicle_registration, route_name, departure_time, arrival_time, available_seats, status`; **seat pick is UI-only** because `POST /bookings/` has no seat field (see §3.1) |
 | Payment method / bank / processing | ❌ no endpoint | no fare field anywhere; no payment init/verify |
 | Payment successful | ❌ no endpoint | no payment status; only `Booking.status` |
 | My ticket | `GET /bookings/` (+ `/bookings/{id}/`) | `booking_reference` (UUID, the only backend-issued token), `route_name, vehicle_registration, driver_username, booked_at, status`; **no passenger count, no fare, no QR token, no validity flag** |
-| My bookings | **placeholder** | `GET /bookings/` ready: `booking_reference, route_name, vehicle_registration, driver_username, status, booked_at, cancelled_at` |
-| Track shuttle | **placeholder** | ❌ no location endpoint |
-| Profile | **placeholder** | `GET /auth/me/` read-only; ❌ no PATCH profile endpoint |
+| My bookings | `GET /bookings/` | `booking_reference, route_name, vehicle_registration, driver_username, status, booked_at, cancelled_at`; tabs are enum values (see §3.4) |
+| Track shuttle | `GET /trips/` | next non-finished trip: `vehicle_registration, status, route_name, departure_time`; ❌ no GPS/location endpoint, so the map is illustrative and the screen says so |
+| Profile | `GET /auth/me/` | `first_name, last_name, username, email, university_name, role`; ❌ no PATCH profile endpoint, so editing is disabled with an explanation |
 
 ### Driver
 
 | Screen | Call | Fields used |
 |---|---|---|
-| Driver home | **placeholder** | — |
+| Driver home | `GET /trips/` + `GET /vehicles/vehicle-assignments/` | today's trips (`route_name, departure_time, arrival_time, available_seats, status`); vehicle `vehicle_registration, status` |
 | My trips | `GET /trips/` | `id, route_name, departure_time, arrival_time, available_seats, status, vehicle_registration` |
-| Trip details | **placeholder** | `GET /trips/{id}/` ready |
+| Trip details | `GET /trips/{id}/` + `GET /routes/routes/{id}/` | `route_name, status, departure_time, arrival_time, vehicle_registration, driver_username, available_seats, route_id`; stops from the route; status button calls `change-status` (§3.2) |
 | Live trip | `GET /trips/` + `POST /trips/{id}/change-status/` | `status` (see §3.2); ❌ no GPS/location, no passenger manifest |
 | Schedule | `GET /trips/` | `departure_time, route_name, available_seats, status` |
 | Profile & settings | `GET /auth/me/` + `GET /vehicles/vehicle-assignments/` | `first_name, last_name, username, phone_number, role`; assignment `vehicle_registration, status`; ❌ no availability toggle, no password change |
@@ -205,8 +206,9 @@ send it, so new students get `university: null` and every list endpoint returns
 3. Trip `change-status` body confirmation.
 4. Email verification / password reset endpoints.
 5. Students list, dashboard/reports, live location, notifications, profile update.
-6. Figma screenshots for the 7 placeholders (Confirm ride, Route details,
-   Track shuttle, My bookings, Student profile, Driver home, Trip details).
+6. Hi-fi Figma frames for the seven wireframe screens (Confirm ride, Route
+   details, Track shuttle, My bookings, Student profile, Driver home, Trip
+   details) to confirm colours and spacing. Structure is approved and built.
 
 ## 6. Verification status
 
@@ -216,6 +218,7 @@ send it, so new students get `university: null` and every list endpoint returns
 | Live read paths | probe account + live tunnel: register, login, `me`, list endpoints, `403` on `/auth/drivers/` | as documented |
 | Live tunnel | `electronics-cuts-likely-exposed…` stopped resolving on 2026-11-29 | could not re-run live tests after that |
 | Every screen (sample mode) | 22 routes opened in the browser with `VITE_USE_SAMPLE_DATA=true` | 0 console errors |
+| The seven former placeholders | `/student/book`, `/student/routes/:id`, `/student/track`, `/student/bookings`, `/student/profile`, `/driver`, `/driver/trips/:id` opened in the browser | all render, 0 console errors, no horizontal overflow |
 | Every screen (real-API mode) | 22 routes opened against a local mock built field-for-field from the schema | 0 console errors; all list/empty/error states render |
 | Write paths | add shuttle, schedule trip, driver status change (mock) | request shape accepted, list refetched |
 | Booking create | not tested against a real backend | payload still unverified (§3.1) |
