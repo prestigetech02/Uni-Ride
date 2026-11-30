@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import QRCode from "react-qr-code";
 import {
-  ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, CreditCard, Download, Info, Landmark,
-  MapPin, Search, Share2, ShieldCheck, Smartphone, Ticket, Wallet, X, BusFront, ClipboardCheck,
+  ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, Clock, Copy, CreditCard, Download, Info, Landmark,
+  LogOut, MapPin, Search, Share2, ShieldCheck, Smartphone, Ticket, UserRound, Users, Wallet, X, BusFront, ClipboardCheck,
 } from "lucide-react";
-import { AppScreen, NotConnected, Pill, SegmentTabs, cardClass } from "../../components/mobile";
-import { cn, EmptyState, ErrorState, LoadingState } from "../../components/ui";
-import { routesSample, studentHomeSample, ticketSample, USE_SAMPLE } from "../../data/sample";
+import { AppScreen, Initials, NotConnected, Pill, SegmentTabs, cardClass } from "../../components/mobile";
+import { cn, EmptyState, ErrorState, LoadingState, Modal, useToast } from "../../components/ui";
+import {
+  confirmRideSample, routeDetailsSample, routesSample, studentBookingsSample,
+  studentHomeSample, ticketSample, trackingSample, USE_SAMPLE,
+} from "../../data/sample";
 import { useAuth } from "../../context/AuthContext";
-import { useBookings, useRoutes, useTrips } from "../../hooks/api";
+import { useBookings, useRoute, useRoutes, useTrips } from "../../hooks/api";
 import { formatDateTime, formatTime, humanize } from "../../lib/format";
 import { MapPreview } from "../../components/MapPreview";
 import { Bell, History, Route as RouteIcon } from "lucide-react";
@@ -21,6 +24,13 @@ const routeColors = ["#056369", "#f4b400", "#004cff", "#ff0004", "#7a3bb5", "#2e
 
 // A booking status is an enum, never a label. Map it to the existing pill tones.
 const bookingTone = { CONFIRMED: "green", COMPLETED: "blue", CANCELLED: "red", NO_SHOW: "grey" };
+const tripTone = { SCHEDULED: "yellow", BOARDING: "yellow", IN_PROGRESS: "blue", COMPLETED: "green", CANCELLED: "grey" };
+
+// The backend gives one "A → B" string per route. Split it for the two-column layout.
+function splitRoute(name = "") {
+  const parts = name.split(/\s*(?:→|->|—)\s*/).filter(Boolean);
+  return parts.length > 1 ? [parts[0], parts.slice(1).join(" → ")] : [name || "—", ""];
+}
 
 // Shown when the backend has no endpoint for a feature. Better than an empty screen.
 function Unavailable({ title, message }) {
@@ -587,6 +597,453 @@ export function StudentHome() {
         </div>
       </div>
     </div>
+  );
+}
+
+// ---------- My bookings (Figma 185:811) ----------
+const bookingTabLabel = { All: "All", CONFIRMED: "Upcoming", COMPLETED: "Completed", CANCELLED: "Cancelled" };
+
+export function MyBookings() {
+  const [tab, setTab] = useState("All");
+  const bookingsQ = useBookings(!USE_SAMPLE);
+
+  if (!USE_SAMPLE && bookingsQ.isPending) {
+    return (
+      <AppScreen title="My bookings">
+        <LoadingState label="Loading your bookings" />
+      </AppScreen>
+    );
+  }
+  if (!USE_SAMPLE && bookingsQ.isError) {
+    return (
+      <AppScreen title="My bookings">
+        <ErrorState error={bookingsQ.error} onRetry={bookingsQ.refetch} title="Couldn't load your bookings" />
+      </AppScreen>
+    );
+  }
+
+  const rows = USE_SAMPLE
+    ? studentBookingsSample
+    : (bookingsQ.data || []).map((b) => ({
+        id: b.id,
+        status: b.status,
+        ref: b.booking_reference,
+        date: formatDateTime(b.booked_at),
+        route: b.route_name,
+        shuttle: b.vehicle_registration || b.driver_username || "—",
+      }));
+
+  const shown = rows.filter((b) => tab === "All" || b.status === tab);
+
+  return (
+    <AppScreen title="My bookings" back={false}>
+      <SegmentTabs
+        className="gap-2 [&>button]:h-9 [&>button]:text-[12px]"
+        tabs={Object.keys(bookingTabLabel).map((k) => ({ value: k, label: bookingTabLabel[k] }))}
+        value={tab}
+        onChange={setTab}
+      />
+      <div className="mt-4 flex flex-col gap-3">
+        {shown.length === 0 && (
+          <EmptyState
+            title={rows.length ? "No bookings in this tab" : "No bookings yet"}
+            message={rows.length ? "Try another tab." : "Book a shuttle and your tickets will appear here."}
+          />
+        )}
+        {shown.map((b) => (
+          <Link key={b.id} to={`/student/ticket?ref=${b.ref}`} className={cn(cardClass, "flex items-center gap-3 p-3")}>
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+              <Ticket className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1 text-[10px] text-ink-soft">
+              <Pill tone={bookingTone[b.status] || "grey"} className="text-[9px]">{bookingTabLabel[b.status] || humanize(b.status)}</Pill>
+              <p className="mt-1 truncate text-[12px] font-bold text-ink">{b.ref}</p>
+              <p className="flex items-center gap-1"><CalendarDays className="size-3" aria-hidden="true" /> {b.date}</p>
+              <p className="flex items-center gap-1"><MapPin className="size-3" aria-hidden="true" /> {b.route}</p>
+              <p className="flex items-center gap-1"><BusFront className="size-3" aria-hidden="true" /> {b.shuttle}</p>
+            </div>
+            <ChevronRight className="size-4 shrink-0 text-ink-soft" aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+    </AppScreen>
+  );
+}
+
+// ---------- Route details and map (Figma 179:607) ----------
+export function RouteDetails() {
+  const { routeId } = useParams();
+  const routeQ = useRoute(USE_SAMPLE ? null : routeId);
+  const tripsQ = useTrips(!USE_SAMPLE);
+
+  if (!USE_SAMPLE && routeQ.isPending) {
+    return (
+      <AppScreen title="Route details">
+        <LoadingState label="Loading the route" />
+      </AppScreen>
+    );
+  }
+  if (!USE_SAMPLE && routeQ.isError) {
+    return (
+      <AppScreen title="Route details">
+        <ErrorState error={routeQ.error} onRetry={routeQ.refetch} title="Couldn't load this route" />
+      </AppScreen>
+    );
+  }
+
+  const route = USE_SAMPLE ? routeDetailsSample : routeQ.data;
+
+  if (!route) {
+    return (
+      <AppScreen title="Route details">
+        <EmptyState title="Route not found" message="It may have been removed. Go back to the route list." />
+      </AppScreen>
+    );
+  }
+
+  const [from, to] = USE_SAMPLE ? [route.from, route.to] : splitRoute(route.name);
+  const stops = USE_SAMPLE
+    ? route.stops
+    : [...(route.stops || [])]
+        .sort((a, b) => a.sequence - b.sequence)
+        .map((s) => ({ id: s.id, name: s.name, sequence: s.sequence, pickup: s.is_pickup_point, dropoff: s.is_dropoff_point }));
+
+  const departures = USE_SAMPLE
+    ? route.departures
+    : (tripsQ.data || [])
+        .filter((t) => String(t.route_id) === String(route.id))
+        .sort((a, b) => new Date(a.departure_time) - new Date(b.departure_time))
+        .slice(0, 4)
+        .map((t) => ({
+          id: t.id,
+          time: formatTime(t.departure_time),
+          arrives: formatTime(t.arrival_time),
+          seats: t.available_seats,
+          status: t.status,
+        }));
+
+  const bookable = departures.find((d) => !["COMPLETED", "CANCELLED"].includes(d.status));
+
+  return (
+    <AppScreen title="Route details">
+      <MapPreview className="h-[170px] rounded-[10px]" />
+      <p className="mt-1.5 text-[8px] leading-3 text-ink-soft">Map is illustrative. Stop coordinates come from the backend.</p>
+
+      <div className="mt-4 flex items-center gap-2">
+        <span className="flex h-7 items-center rounded-[12px] bg-primary px-3 font-dm text-[13px] font-medium text-white">
+          {USE_SAMPLE ? route.badge : route.code || "Route"}
+        </span>
+        <Pill tone={route.status === "ACTIVE" ? "green" : "grey"} className="text-[9px]">{humanize(route.status || "ACTIVE")}</Pill>
+      </div>
+      <h2 className={cn(value, "mt-2 flex items-center gap-2")}>
+        {from} <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" /> {to}
+      </h2>
+      {route.description && <p className="mt-1 text-[11px] leading-4 text-ink-soft">{route.description}</p>}
+
+      <h3 className="mb-2 mt-5 text-[13px] font-bold text-ink">Stops</h3>
+      {stops.length === 0 ? (
+        <EmptyState title="No stops on this route" message="Your transport admin has not added stops yet." />
+      ) : (
+        <ol className="relative ml-1 border-l border-dashed border-black/20 pl-5">
+          {stops.map((s) => (
+            <li key={s.id} className="relative pb-4 last:pb-0">
+              <span className="absolute -left-[29px] grid size-5 place-items-center rounded-full bg-primary text-[9px] font-bold text-white">{s.sequence}</span>
+              <p className="text-[12px] font-medium text-ink">{s.name}</p>
+              <div className="mt-1 flex gap-1.5">
+                {s.pickup && <Pill tone="green" className="px-2 py-0 text-[8px]">Pickup</Pill>}
+                {s.dropoff && <Pill tone="blue" className="px-2 py-0 text-[8px]">Drop-off</Pill>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <h3 className="mb-2 mt-5 text-[13px] font-bold text-ink">Upcoming departures</h3>
+      {departures.length === 0 ? (
+        <EmptyState title="No departures scheduled" message="Trips for this route will appear once an admin schedules them." />
+      ) : (
+        <div className="flex flex-col gap-2">
+          {departures.map((d) => (
+            <div key={d.id} className={cn(cardClass, "flex items-center gap-3 px-3 py-2.5")}>
+              <div className="flex-1">
+                <p className="text-[12px] font-medium text-ink">{d.time} → {d.arrives}</p>
+                <p className="text-[9px] text-ink-soft">{typeof d.seats === "number" ? `${d.seats} seats left` : d.seats}</p>
+              </div>
+              <Pill tone={tripTone[d.status] || "grey"} className="text-[8px]">{humanize(d.status || "SCHEDULED")}</Pill>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {bookable ? (
+        <Link to={`/student/book?trip=${bookable.id}`} className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-primary text-[13px] font-semibold text-white">
+          Book this route <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      ) : (
+        <p className="mt-5 rounded-[10px] bg-surface px-3 py-3 text-center text-[10px] text-ink-soft">No trip on this route can be booked right now.</p>
+      )}
+    </AppScreen>
+  );
+}
+
+// ---------- Track shuttle (Figma 183:719) ----------
+export function TrackShuttle() {
+  const tripsQ = useTrips(!USE_SAMPLE);
+  const next = USE_SAMPLE ? null : nextTrip(tripsQ.data || []);
+  const t = USE_SAMPLE
+    ? trackingSample
+    : next && {
+        shuttle: next.vehicle_registration,
+        status: humanize(next.status),
+        nextStop: splitRoute(next.route_name)[1] || next.route_name,
+        eta: formatTime(next.departure_time),
+      };
+
+  if (!USE_SAMPLE && tripsQ.isPending) {
+    return (
+      <AppScreen title="Track shuttle" flush>
+        <div className="px-[29px] pt-4"><LoadingState label="Finding the shuttle" /></div>
+      </AppScreen>
+    );
+  }
+  if (!USE_SAMPLE && tripsQ.isError) {
+    return (
+      <AppScreen title="Track shuttle" flush>
+        <div className="px-[29px] pt-4"><ErrorState error={tripsQ.error} onRetry={tripsQ.refetch} title="Couldn't load the shuttle" /></div>
+      </AppScreen>
+    );
+  }
+
+  return (
+    <AppScreen title="Track shuttle" flush>
+      {!t ? (
+        <div className="px-[29px] pt-4">
+          <EmptyState title="No shuttle to track" message="A shuttle appears here once a trip is scheduled for your university." />
+        </div>
+      ) : (
+        <div className="relative h-[calc(100dvh-132px-73px)]">
+          <MapPreview eta={t.eta} className="absolute inset-x-0 top-0 h-[62%]" />
+          <span className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full bg-[#2a9d5c] px-3 py-1 text-[11px] font-medium text-white">
+            <span className="size-1.5 rounded-full bg-white" /> Live
+          </span>
+          {!USE_SAMPLE && (
+            <p className="absolute inset-x-4 top-16 rounded-md bg-white/90 px-3 py-1.5 text-center text-[8px] text-ink-soft">
+              Live GPS is not provided by this backend. The map and position are illustrative.
+            </p>
+          )}
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-white px-5 pb-4 pt-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+            <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-black/15" aria-hidden="true" />
+            <div className="flex items-center gap-3">
+              <span className="grid size-[68px] shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+                <BusFront className="size-8" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[14px] font-medium text-ink">{t.shuttle}</p>
+                <p className="flex items-center gap-1 text-[9px] text-[#2a9d5c]"><span className="size-1.5 rounded-full bg-[#2a9d5c]" /> {t.status}</p>
+                <p className="mt-1 text-[10px] text-ink">{USE_SAMPLE ? "Next Stop" : "Heads to"}</p>
+                <p className="text-[10px] text-ink-soft">{t.nextStop}</p>
+              </div>
+            </div>
+            <Link to="/student/routes" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-primary text-[11px] font-semibold text-white">
+              View route details <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      )}
+    </AppScreen>
+  );
+}
+
+// ---------- Profile (Figma 186:1022) ----------
+export function StudentProfile() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username || "Student";
+  const initials = [user?.first_name?.[0], user?.last_name?.[0]].filter(Boolean).join("").toUpperCase() || "S";
+
+  const rows = [
+    { label: "Book a shuttle", icon: BusFront, to: "/student/book" },
+    { label: "Track shuttle", icon: MapPin, to: "/student/track" },
+    { label: "Manage bookings", icon: Ticket, to: "/student/bookings" },
+    { label: "Routes & schedules", icon: RouteIcon, to: "/student/routes" },
+    { label: "Ride history", icon: History, to: "/student/bookings" },
+    { label: "Wallet", icon: Wallet, note: "No wallet endpoint on this backend yet." },
+    { label: "Profile and support", icon: UserRound, to: "/support" },
+  ];
+
+  return (
+    <AppScreen title="Profile" back={false}>
+      <div className="flex items-center gap-4">
+        <Initials text={initials} className="size-[76px] text-2xl" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[16px] font-medium text-primary">{name}</p>
+          <p className="truncate text-[9px] text-ink-soft">{user?.email || "No email on this account"}</p>
+          <p className="truncate text-[9px] text-ink-soft">{user?.username || "—"} · {user?.university_name || "No university linked"}</p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between rounded-[10px] bg-surface px-4 py-3">
+        <span className="flex items-center gap-2 text-[11px] font-medium text-ink"><UserRound className="size-4" aria-hidden="true" /> Student mode</span>
+        <Pill tone="green" className="text-[9px]">Active</Pill>
+      </div>
+
+      <ul className="mt-3 divide-y divide-black/10">
+        {rows.map(({ label, icon: Icon, to, note }) => (
+          <li key={label}>
+            {to ? (
+              <Link to={to} className="flex items-center gap-4 py-4 text-[11px] text-ink">
+                <Icon className="size-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                <span className="flex-1">{label}</span>
+                <ChevronRight className="size-3 text-ink-soft" aria-hidden="true" />
+              </Link>
+            ) : (
+              <button type="button" onClick={() => toast.info(note)} className="flex w-full items-center gap-4 py-4 text-left text-[11px] text-ink">
+                <Icon className="size-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                <span className="flex-1">{label}</span>
+                <ChevronRight className="size-3 text-ink-soft" aria-hidden="true" />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <p className="mt-4 text-[9px] leading-4 text-ink-soft">
+        Editing your name, email or password needs a profile update endpoint, which this backend does not expose yet.
+      </p>
+
+      <button
+        type="button"
+        onClick={async () => { await logout(); navigate("/login", { replace: true }); }}
+        className="mx-auto mt-5 flex items-center gap-2 text-[11px] font-semibold text-[#e53935]"
+      >
+        <LogOut className="size-4" aria-hidden="true" /> Log out
+      </button>
+    </AppScreen>
+  );
+}
+
+// ---------- Confirm ride / trip details (Figma 152:854) ----------
+const SEAT_NOTE =
+  "Seat choice is kept on this screen only. The backend books a seat on the trip and does not expose individual seat numbers yet.";
+
+export function ConfirmRide() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const tripsQ = useTrips(!USE_SAMPLE);
+  const [seat, setSeat] = useState(null);
+  const [seatOpen, setSeatOpen] = useState(false);
+
+  if (!USE_SAMPLE && tripsQ.isPending) {
+    return (
+      <AppScreen title="Trip details">
+        <LoadingState label="Loading the trip" />
+      </AppScreen>
+    );
+  }
+  if (!USE_SAMPLE && tripsQ.isError) {
+    return (
+      <AppScreen title="Trip details">
+        <ErrorState error={tripsQ.error} onRetry={tripsQ.refetch} title="Couldn't load the trip" />
+      </AppScreen>
+    );
+  }
+
+  const wanted = params.get("trip");
+  const trip = USE_SAMPLE ? confirmRideSample : tripsQ.data?.find((t) => String(t.id) === wanted) || nextTrip(tripsQ.data || []);
+
+  if (!trip) {
+    return (
+      <AppScreen title="Trip details">
+        <EmptyState title="No trip to book" message="Pick a departure from Routes & schedule first." />
+      </AppScreen>
+    );
+  }
+
+  const [from, to] = USE_SAMPLE ? [trip.from, trip.to] : splitRoute(trip.route_name);
+  const view = USE_SAMPLE
+    ? trip
+    : {
+        id: trip.id,
+        shuttle: trip.vehicle_registration,
+        status: trip.status,
+        seats: `${trip.available_seats} seats left`,
+        route: trip.route_name,
+        departs: formatTime(trip.departure_time),
+        arrives: formatTime(trip.arrival_time),
+        available: trip.available_seats,
+      };
+
+  const seatCount = Math.min(USE_SAMPLE ? trip.capacity : view.available || 0, 20);
+
+  return (
+    <AppScreen title="Trip details">
+      <div className={cn(cardClass, "overflow-hidden")}>
+        <div className="bg-[#f2f2f7] px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] font-bold text-ink">{view.shuttle}</p>
+            <Pill tone={USE_SAMPLE ? "green" : tripTone[view.status] || "grey"} className="text-[8px]">
+              {USE_SAMPLE ? trip.status : humanize(view.status)}
+            </Pill>
+          </div>
+          <div className="mt-2 flex items-center gap-2 text-[14px] font-medium leading-5 text-ink">
+            <span className="min-w-0 flex-1 truncate">{from}</span>
+            <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate text-right">{to}</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 px-4 py-3">
+          <div><p className={label}>Seats</p><p className="text-[12px] font-medium text-ink">{view.seats}</p></div>
+          <div><p className={label}>Departure</p><p className="text-[12px] font-medium text-ink">{view.departs}</p></div>
+          <div><p className={label}>Arrival</p><p className="text-[12px] font-medium text-ink">{view.arrives}</p></div>
+        </div>
+        <div className="border-t border-black/10 px-4 py-2.5">
+          <p className="truncate text-[9px] text-ink-soft">{view.route}</p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setSeatOpen(true)}
+        className="mt-4 h-11 w-full rounded-[10px] border border-black/15 bg-[#f2f2f7] text-[13px] font-medium text-ink"
+      >
+        {seat ? `Seat ${seat} selected` : "Select seat"}
+      </button>
+      <button
+        type="button"
+        onClick={() => navigate(`/student/payment?trip=${view.id}`)}
+        className="mt-3 h-11 w-full rounded-[10px] bg-primary text-[13px] font-semibold text-white"
+      >
+        Proceed to Payment
+      </button>
+      <p className="mt-3 text-[9px] leading-4 text-ink-soft">{SEAT_NOTE}</p>
+
+      <Modal
+        open={seatOpen}
+        onClose={() => setSeatOpen(false)}
+        title="Select a seat"
+        footer={<button type="button" onClick={() => setSeatOpen(false)} className="h-10 w-full rounded-[10px] bg-primary text-[12px] font-semibold text-white">Done</button>}
+      >
+        <p className="mb-3 text-[10px] leading-4 text-ink-soft">{seatCount} seats on this shuttle.</p>
+        <div className="grid grid-cols-4 gap-2">
+          {Array.from({ length: seatCount }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={seat === n}
+              onClick={() => setSeat(n)}
+              className={cn(
+                "h-10 rounded-lg border text-[12px] font-medium",
+                seat === n ? "border-primary bg-primary text-white" : "border-black/15 bg-white text-ink"
+              )}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </Modal>
+    </AppScreen>
   );
 }
 

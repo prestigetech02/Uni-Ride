@@ -11,11 +11,11 @@ const groups = [
   { title: "Student (needs preview mode or login)", links: [
     ["/student", "Home"], ["/student/routes", "Routes & schedule"], ["/student/payment", "Payment method"], ["/student/payment/bank", "Bank transfer"],
     ["/student/processing", "Processing payment"], ["/student/booking-success", "Payment successful"], ["/student/ticket", "My ticket"],
-    ["/student/bookings", "My bookings", true], ["/student/profile", "Profile", true], ["/student/book", "Confirm ride", true],
-    ["/student/routes/a", "Route details (map)", true], ["/student/track", "Track shuttle (map)", true],
+    ["/student/bookings", "My bookings"], ["/student/profile", "Profile"], ["/student/book", "Confirm ride"],
+    ["/student/routes/a", "Route details (map)"], ["/student/track", "Track shuttle (map)"],
   ] },
   { title: "Driver", links: [
-    ["/driver", "Driver home", true], ["/driver/trips", "My trips"], ["/driver/trips/1", "Trip details", true], ["/driver/live", "Live trip (map)"],
+    ["/driver", "Driver home"], ["/driver/trips", "My trips"], ["/driver/trips/1", "Trip details"], ["/driver/live", "Live trip (map)"],
     ["/driver/schedule", "Schedule"], ["/driver/profile", "Profile & settings"], ["/driver/support", "Support"],
   ] },
   { title: "Admin", links: [

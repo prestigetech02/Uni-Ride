@@ -17,22 +17,35 @@ import ForgotPassword from "./features/auth/ForgotPassword";
 import NewPassword from "./features/auth/NewPassword";
 import SuccessPage from "./features/auth/SuccessPage";
 import ScreenIndex from "./features/dev/ScreenIndex";
-import { BankTransfer, MyTicket, PaymentMethod, PaymentSuccess, Processing, RoutesSchedule, StudentHome } from "./features/student/StudentPages";
+import { BankTransfer, ConfirmRide, MyBookings, MyTicket, PaymentMethod, PaymentSuccess, Processing, RouteDetails, RoutesSchedule, StudentHome, StudentProfile, TrackShuttle } from "./features/student/StudentPages";
 import { AdminBookings, AdminDashboard, AdminMore, AdminSchedules, AdminSettings, Analytics, LiveTracking, ManageShuttles, ManageUsers } from "./features/admin/AdminPages";
-import { DriverProfile, DriverSchedule, DriverTrips, LiveTrip, Support } from "./features/driver/DriverPages";
+import { DriverHome, DriverProfile, DriverSchedule, DriverTrips, LiveTrip, Support, TripDetails } from "./features/driver/DriverPages";
 
 // Screens that are built. Anything else in pendingScreens still shows the "not built yet" placeholder.
 const built = {
   student: {
     "": <StudentHome />,
+    book: <ConfirmRide />,
     routes: <RoutesSchedule />,
+    "routes/:routeId": <RouteDetails />,
+    track: <TrackShuttle />,
+    bookings: <MyBookings />,
+    profile: <StudentProfile />,
     payment: <PaymentMethod />,
     "payment/bank": <BankTransfer />,
     processing: <Processing />,
     "booking-success": <PaymentSuccess />,
     ticket: <MyTicket />,
   },
-  driver: { live: <LiveTrip />, trips: <DriverTrips />, schedule: <DriverSchedule />, profile: <DriverProfile />, support: <Support /> },
+  driver: {
+    "": <DriverHome />,
+    live: <LiveTrip />,
+    trips: <DriverTrips />,
+    "trips/:tripId": <TripDetails />,
+    schedule: <DriverSchedule />,
+    profile: <DriverProfile />,
+    support: <Support />,
+  },
   admin: {
     "": <AdminDashboard />,
     tracking: <LiveTracking />,

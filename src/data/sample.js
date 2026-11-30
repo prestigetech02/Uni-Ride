@@ -9,6 +9,33 @@ export const routesSample = [
   { id: "d", badge: "Route D", color: "#ff0004", from: "Hostel", to: "Main Gate", departs: "10:00 AM", arrives: "10:20 AM" },
 ];
 
+export const routeDetailsSample = {
+  id: "a", badge: "Route A", color: "#056369", from: "North Campus", to: "Main Gate",
+  status: "ACTIVE", description: "Main campus loop through the north gate, every 20 minutes.",
+  stops: [
+    { id: 1, name: "North Campus", sequence: 1, pickup: true, dropoff: false },
+    { id: 2, name: "Faculty of Science", sequence: 2, pickup: true, dropoff: true },
+    { id: 3, name: "Library", sequence: 3, pickup: true, dropoff: true },
+    { id: 4, name: "Main Gate", sequence: 4, pickup: false, dropoff: true },
+  ],
+  departures: [
+    { id: 1, time: "9:00 AM", arrives: "9:20 AM", seats: 6, status: "SCHEDULED" },
+    { id: 2, time: "11:00 AM", arrives: "11:20 AM", seats: 9, status: "SCHEDULED" },
+  ],
+};
+
+export const confirmRideSample = {
+  id: 1, shuttle: "Shuttle 04", from: "Main Gate", to: "College of Science",
+  status: "On Time", seats: "6 of 12 seats", route: "Route 2",
+  departs: "8:00 AM", arrives: "8:12 AM", capacity: 12, available: 6,
+};
+
+export const studentBookingsSample = [
+  { id: 1, status: "CONFIRMED", ref: "CR-458729", date: "Mon, 16 Nov 2026 · 9:00AM", route: "North Campus → Main Gate", shuttle: "CFR-03" },
+  { id: 2, status: "COMPLETED", ref: "CR-458728", date: "Fri, 13 Nov 2026 · 4:00PM", route: "Main Gate → Hostel", shuttle: "CFR-01" },
+  { id: 3, status: "CANCELLED", ref: "CR-458727", date: "Thu, 12 Nov 2026 · 7:00PM", route: "Faculty → Main Gate", shuttle: "CFR-02" },
+];
+
 export const ticketSample = {
   reference: "CR-458729",
   route: "North Campus → Main Gate",
@@ -74,6 +101,30 @@ export const driverScheduleSample = [
 ];
 
 export const driverProfileSample = { name: "John Doe", driverId: "DRV-1024", vehicle: "Toyota Hiace - LAG123XY" };
+
+export const driverHomeSample = {
+  name: "John Doe",
+  vehicle: "Toyota Hiace · LAG123XY",
+  capacity: 12,
+  next: { id: 1, route: "North Campus → Main Gate", departs: "9:45 AM", arrives: "9:52 AM", seats: "12 seats", status: "Upcoming" },
+  later: [
+    { id: 2, route: "Main Library → Cafeteria", departs: "11:45 AM", seats: "10 seats", status: "Upcoming" },
+    { id: 3, route: "Main Gate → Sports Complex", departs: "1:00 PM", seats: "11 seats", status: "Upcoming" },
+  ],
+};
+
+export const driverTripSample = {
+  id: 1, route: "North Campus → Main Gate", status: "Upcoming",
+  departs: "Today, 9:45 AM", arrives: "9:52 AM", vehicle: "LAG-123-XY", driver: "John Doe",
+  seats: "12 seats", capacity: 12,
+  stops: [
+    { id: 1, name: "North Campus", sequence: 1 },
+    { id: 2, name: "Faculty of Science", sequence: 2 },
+    { id: 3, name: "Library", sequence: 3 },
+    { id: 4, name: "Main Gate", sequence: 4 },
+  ],
+};
+
 
 export const studentHomeSample = { nearbyMinutes: 5 };
 export const liveTripSample = { minutes: 2, stop: "Main Gate" };
