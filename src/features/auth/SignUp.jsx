@@ -5,6 +5,7 @@ import { ArrowRight, Building2, ChevronDown, GraduationCap, Lock, Mail, UserRoun
 import { Button, cn } from "../../components/ui";
 import { authApi } from "../../api/auth";
 import { useUniversities } from "../../hooks/api";
+import { universitiesSample, USE_SAMPLE } from "../../data/sample";
 import { AuthHeading, AuthInput, AuthScreen, Checkbox, Divider, FormError } from "./AuthParts";
 
 // Select styled exactly like AuthInput (same 50px box, 10px radius, label-as-placeholder).
@@ -33,7 +34,8 @@ function AuthSelect({ icon: Icon = Building2, label, error, className, children,
 export default function SignUp() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
-  const universitiesQ = useUniversities(true);
+  const universitiesQ = useUniversities(!USE_SAMPLE);
+  const universities = USE_SAMPLE ? universitiesSample : universitiesQ.data || [];
   const {
     register,
     handleSubmit,
@@ -86,8 +88,8 @@ export default function SignUp() {
           error={errors.university && "Choose your university."}
           {...register("university", { required: true })}
         >
-          <option value="">{universitiesQ.isPending ? "Loading universities…" : "Choose your university"}</option>
-          {(universitiesQ.data || []).map((u) => (
+          <option value="">{!USE_SAMPLE && universitiesQ.isPending ? "Loading universities…" : "Choose your university"}</option>
+          {universities.map((u) => (
             <option key={u.id} value={u.id}>{u.name}</option>
           ))}
         </AuthSelect>

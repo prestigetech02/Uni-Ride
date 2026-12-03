@@ -1,19 +1,19 @@
 # CFluxShuttle — API mapping (screen → endpoint → fields)
 
 Source of truth: the live OpenAPI 3.0.3 schema at
-`https://electronics-cuts-likely-exposed.trycloudflare.com/api/docs/`
-(schema JSON: `/api/schema/?format=json`), pulled on **2026-11-28**.
-Nothing below is guessed: every path, field and enum was read from that schema and
-the public/live responses were probed.
+`https://circuits-brooks-considering-computing.trycloudflare.com/api/docs/`,
+re-read on **2026-12-03**. The schema JSON could not be downloaded from this
+machine (the tunnel does not resolve here), so the endpoints and fields below
+come from the live Swagger pages captured that day; nothing is guessed.
 
 Base URL: `VITE_API_BASE_URL` → `…trycloudflare.com/api/v1`
 Auth: `Authorization: Bearer <access>` (JWT). Refresh: `POST /auth/token/refresh/`.
 
-> ⚠️ The tunnel URL is temporary. When it changes, update `.env` only.
+> ⚠️ The tunnel URL is temporary. When it changes, update `.env` and `.env.production` only.
 
 ---
 
-## 1. Endpoints that actually exist (24 paths)
+## 1. Endpoints that actually exist (30 paths)
 
 | Area | Method + path | Notes |
 |---|---|---|
@@ -36,11 +36,16 @@ Auth: `Authorization: Bearer <access>` (JWT). Refresh: `POST /auth/token/refresh
 | Bookings | `GET/POST /bookings/` | `Booking` |
 | Bookings | `GET /bookings/{id}/` | |
 | Bookings | `POST /bookings/{id}/cancel/` | body documented as `Booking` |
+| Tickets | `GET /tickets/` | `Ticket` — the student's issued tickets |
+| Tickets | `GET /tickets/{id}/` | |
+| Tickets | `GET /tickets/{id}/qr_code/` | backend-rendered QR image |
+| Tickets | `POST /tickets/verify/` | driver/admin boarding check |
 | Vehicles | `GET/POST /vehicles/vehicles/` | `Vehicle` |
 | Vehicles | `GET/PUT/PATCH/DELETE /vehicles/vehicles/{id}/` | |
 | Vehicles | `GET/POST /vehicles/vehicle-assignments/` | `VehicleAssignment` |
 | Vehicles | `GET /vehicles/vehicle-assignments/{id}/` | |
 | Vehicles | `POST /vehicles/vehicle-assignments/{id}/end_assignment/` | |
+| Incidents | `GET/POST /incidents/`, `GET/PATCH /incidents/{id}/` | out of scope for this build |
 
 **There are no other endpoints.** Anything not in this table is unavailable.
 
@@ -54,6 +59,7 @@ BookingStatusEnum            CONFIRMED | CANCELLED | COMPLETED | NO_SHOW
 VehicleTypeEnum              BUS | MINIBUS | VAN | CAR
 VehicleStatusEnum            ACTIVE | INACTIVE | MAINTENANCE | SUSPENDED
 VehicleAssignmentStatusEnum  ACTIVE | INACTIVE
+TicketStatusEnum             ACTIVE | USED | CANCELLED | EXPIRED
 ```
 
 ---
@@ -85,7 +91,7 @@ approved on 2026-11-30, so their colours/spacing still need a hi-fi Figma check.
 | Confirm ride | `GET /trips/` | `vehicle_registration, route_name, departure_time, arrival_time, available_seats, status`; **seat pick is UI-only** because `POST /bookings/` has no seat field (see §3.1) |
 | Payment method / bank / processing | ❌ no endpoint | no fare field anywhere; no payment init/verify |
 | Payment successful | ❌ no endpoint | no payment status; only `Booking.status` |
-| My ticket | `GET /bookings/` (+ `/bookings/{id}/`) | `booking_reference` (UUID, the only backend-issued token), `route_name, vehicle_registration, driver_username, booked_at, status`; **no passenger count, no fare, no QR token, no validity flag** |
+| My ticket | `GET /tickets/` (+ `/{id}/`, `/{id}/qr_code/`) | `ticket_number, qr_token, booking_reference, route_name, departure_time, vehicle_registration, driver_username, status`; the QR renders the backend `qr_token` — never a made-up value. Falls back to the booking reference (no QR) only if no ticket was issued |
 | My bookings | `GET /bookings/` | `booking_reference, route_name, vehicle_registration, driver_username, status, booked_at, cancelled_at`; tabs are enum values (see §3.4) |
 | Track shuttle | `GET /trips/` | next non-finished trip: `vehicle_registration, status, route_name, departure_time`; ❌ no GPS/location endpoint, so the map is illustrative and the screen says so |
 | Profile | `GET /auth/me/` | `first_name, last_name, username, email, university_name, role`; ❌ no PATCH profile endpoint, so editing is disabled with an explanation |
@@ -202,7 +208,8 @@ send it, so new students get `university: null` and every list endpoint returns
 ## 5. Still blocked (needs backend work or screenshots)
 
 1. `BookingCreate` payload + fare → booking and payment flow.
-2. Ticket token + validate endpoint → QR boarding.
+2. `POST /tickets/verify/` request body and response are not published; QR
+   boarding is wired to the documented paths but the verify call is unverified.
 3. Trip `change-status` body confirmation.
 4. Email verification / password reset endpoints.
 5. Students list, dashboard/reports, live location, notifications, profile update.
@@ -214,9 +221,9 @@ send it, so new students get `university: null` and every list endpoint returns
 
 | What | How | Result |
 |---|---|---|
-| OpenAPI schema | `/api/schema/?format=json` parsed (24 paths, 24 schemas) | all paths/fields/enums in §1–2 come from it |
+| OpenAPI schema | `/api/docs/` read from the live Swagger pages (30 paths) on 2026-12-03 | all paths/fields/enums in §1–2 come from it; ticket paths are new |
 | Live read paths | probe account + live tunnel: register, login, `me`, list endpoints, `403` on `/auth/drivers/` | as documented |
-| Live tunnel | `electronics-cuts-likely-exposed…` stopped resolving on 2026-11-29 | could not re-run live tests after that |
+| Live tunnel | old `electronics-cuts…` stopped resolving 2026-11-29; new `circuits-brooks…` does not resolve from the build machine either | live re-tests still blocked; screenshots used for the contract |
 | Every screen (sample mode) | 22 routes opened in the browser with `VITE_USE_SAMPLE_DATA=true` | 0 console errors |
 | The seven former placeholders | `/student/book`, `/student/routes/:id`, `/student/track`, `/student/bookings`, `/student/profile`, `/driver`, `/driver/trips/:id` opened in the browser | all render, 0 console errors, no horizontal overflow |
 | Every screen (real-API mode) | 22 routes opened against a local mock built field-for-field from the schema | 0 console errors; all list/empty/error states render |
@@ -226,3 +233,19 @@ send it, so new students get `university: null` and every list endpoint returns
 
 The mock lives outside the repo (temp dir) and is not committed; it exists only to
 exercise the real-API code branches while the tunnel is down.
+
+## 7. Demo mode (today's presentation)
+
+`VITE_USE_SAMPLE_DATA=true` fills **every** screen with figures and needs no
+backend. `VITE_SKIP_LOGIN=true` lets you open the student, driver and admin areas
+without an account (allowed in `npm run dev`, and in a build only while sample data
+is on).
+
+- `.env` → demo: sample **on**, login skip **on**.
+- `.env.production` → same, so `npm run build && npm run preview` also demos.
+- To go live: set `VITE_USE_SAMPLE_DATA=false` and `VITE_SKIP_LOGIN=false`
+  (and point `VITE_API_BASE_URL` at the permanent backend).
+
+In sample mode, buttons that would write (add shuttle, schedule trip, trip status,
+add driver) either simulate locally or say "Demo mode: this change is not saved".
+No request is sent while the tunnel is down.

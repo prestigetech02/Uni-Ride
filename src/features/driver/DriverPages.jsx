@@ -214,10 +214,14 @@ export function TripDetails() {
           .map((s) => ({ id: s.id, name: s.name, sequence: s.sequence })),
       };
 
-  const next = USE_SAMPLE ? null : STATUS_STEP[view.status];
+  const next = STATUS_STEP[view.status];
   const done = ["COMPLETED", "CANCELLED"].includes(view.status);
 
   function advance() {
+    if (USE_SAMPLE) {
+      toast.info("Demo mode: the trip stays as it is.");
+      return;
+    }
     changeStatus.mutate(
       { id: view.id, status: next },
       {

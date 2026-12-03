@@ -8,11 +8,11 @@ import {
 import { AppScreen, Initials, NotConnected, Pill, SegmentTabs, cardClass } from "../../components/mobile";
 import { cn, EmptyState, ErrorState, LoadingState, Modal, useToast } from "../../components/ui";
 import {
-  confirmRideSample, routeDetailsSample, routesSample, studentBookingsSample,
+  confirmRideSample, demoStudent, routeDetailsSample, routesSample, studentBookingsSample,
   studentHomeSample, ticketSample, trackingSample, USE_SAMPLE,
 } from "../../data/sample";
 import { useAuth } from "../../context/AuthContext";
-import { useBookings, useRoute, useRoutes, useTrips } from "../../hooks/api";
+import { useBookings, useRoute, useRoutes, useTickets, useTrips } from "../../hooks/api";
 import { formatDateTime, formatTime, humanize } from "../../lib/format";
 import { MapPreview } from "../../components/MapPreview";
 import { Bell, History, Route as RouteIcon } from "lucide-react";
@@ -409,15 +409,14 @@ export function PaymentSuccess() {
 }
 
 // ---------- My ticket ----------
+const ticketTone = { ACTIVE: "green", USED: "grey", CANCELLED: "red", EXPIRED: "grey" };
+
 export function MyTicket() {
   const [params] = useSearchParams();
-  const { user } = useAuth();
   const bookingsQ = useBookings(!USE_SAMPLE);
-  const list = bookingsQ.data || [];
-  const ref = params.get("ref");
-  const booking = list.find((b) => b.booking_reference === ref) || list[0];
+  const ticketsQ = useTickets(!USE_SAMPLE);
 
-  if (!USE_SAMPLE && bookingsQ.isPending) {
+  if (!USE_SAMPLE && (ticketsQ.isPending || bookingsQ.isPending)) {
     return (
       <AppScreen title="My Ticket">
         <LoadingState label="Loading your ticket" />
@@ -425,21 +424,40 @@ export function MyTicket() {
     );
   }
 
+  const ref = params.get("ref");
+  const tickets = ticketsQ.data || [];
+  const bookings = bookingsQ.data || [];
+  const ticket = tickets.find((t) => t.booking_reference === ref) || tickets[0];
+  const booking = bookings.find((b) => b.booking_reference === ref) || bookings[0];
+
+  // The QR token and ticket number come from GET /tickets/. Nothing is invented:
+  // if the backend has not issued a ticket yet, the booking reference shows alone.
   const t = USE_SAMPLE
     ? ticketSample
-    : booking && {
-        reference: booking.booking_reference,
-        route: booking.route_name,
-        when: formatDateTime(booking.booked_at),
-        shuttle: booking.vehicle_registration,
-        passenger: [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username || "—",
-        status: booking.status,
-      };
+    : ticket
+      ? {
+          reference: ticket.ticket_number || ticket.booking_reference,
+          qrToken: ticket.qr_token,
+          status: ticket.status,
+          route: ticket.route_name,
+          when: formatDateTime(ticket.departure_time),
+          shuttle: ticket.vehicle_registration,
+          passenger: ticket.student_username,
+        }
+      : booking && {
+          reference: booking.booking_reference,
+          qrToken: null,
+          status: booking.status,
+          route: booking.route_name,
+          when: formatDateTime(booking.booked_at),
+          shuttle: booking.vehicle_registration,
+          passenger: "—",
+        };
 
   return (
     <AppScreen title="My Ticket">
       {!t ? (
-        <Unavailable title="No ticket yet" message="A ticket appears here after a booking is created for your account." />
+        <Unavailable title="No ticket yet" message="A ticket appears here after you book a shuttle." />
       ) : (
         <div className="rounded-[10px] border border-black/10 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
@@ -453,15 +471,28 @@ export function MyTicket() {
             {USE_SAMPLE ? (
               <span className="rounded-md bg-primary px-3 py-0.5 text-[9px] font-medium text-white">Paid</span>
             ) : (
-              <Pill tone={bookingTone[t.status] || "grey"} className="text-[9px]">{humanize(t.status)}</Pill>
+              <Pill tone={ticketTone[t.status] || bookingTone[t.status] || "grey"} className="text-[9px]">{humanize(t.status)}</Pill>
             )}
           </div>
-          <div className="mt-4 flex justify-center">
-            <QRCode value={t.reference} size={120} aria-label={`Ticket QR code for ${t.reference}`} />
-          </div>
-          <p className="mt-2 text-center text-[9px] text-ink-soft">Booking Reference</p>
-          <p className="text-center text-[18px] font-bold text-ink">{t.reference}</p>
-          <p className="mt-1 text-center text-[8px] text-ink-soft">This code identifies the booking. Boarding validation is not available on this backend yet.</p>
+          {t.qrToken ? (
+            <>
+              <div className="mt-4 flex justify-center">
+                <QRCode value={t.qrToken} size={120} aria-label={`Ticket QR code for ${t.reference}`} />
+              </div>
+              <p className="mt-2 text-center text-[9px] text-ink-soft">Ticket Number</p>
+              <p className="text-center text-[18px] font-bold text-ink">{t.reference}</p>
+              <p className="mt-1 text-center text-[8px] text-ink-soft">
+                {USE_SAMPLE
+                  ? "Sample ticket — this QR is not valid for boarding."
+                  : "Show this QR at boarding. The backend issues and verifies it."}
+              </p>
+            </>
+          ) : (
+            <div className="mt-4 rounded-lg bg-surface px-3 py-6 text-center">
+              <p className="text-[11px] font-medium text-ink">{t.reference}</p>
+              <p className="mt-1 text-[9px] text-ink-soft">No QR yet — the backend has not issued a ticket for this booking.</p>
+            </div>
+          )}
           <div className="mt-3 divide-y divide-black/5">
             <DetailRow icon={MapPin} name="Route">{t.route}</DetailRow>
             <DetailRow icon={CalendarDays} name="Date & Time">{t.when}</DetailRow>
@@ -486,7 +517,9 @@ export function MyTicket() {
 
 // ---------- Student home (read from Figma frame 135:354) ----------
 export function StudentHome() {
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
+  // With sample data on and nobody logged in, show a realistic name for demos.
+  const user = authUser || (USE_SAMPLE ? demoStudent : null);
   const navigate = useNavigate();
   const tripsQ = useTrips(!USE_SAMPLE);
   const hour = new Date().getHours();
@@ -856,7 +889,8 @@ export function TrackShuttle() {
 
 // ---------- Profile (Figma 186:1022) ----------
 export function StudentProfile() {
-  const { user, logout } = useAuth();
+  const { user: authUser, logout } = useAuth();
+  const user = authUser || (USE_SAMPLE ? demoStudent : null);
   const navigate = useNavigate();
   const toast = useToast();
 

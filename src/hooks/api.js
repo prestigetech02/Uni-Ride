@@ -10,6 +10,7 @@ export const qk = {
   stops: ["stops"],
   trips: ["trips"],
   bookings: ["bookings"],
+  tickets: ["tickets"],
   vehicles: ["vehicles"],
   drivers: ["drivers"],
   assignments: ["assignments"],
@@ -43,6 +44,10 @@ export function useBookings(enabled = true) {
   return useQuery({ queryKey: qk.bookings, queryFn: studentApi.bookings, enabled });
 }
 
+export function useTickets(enabled = true) {
+  return useQuery({ queryKey: qk.tickets, queryFn: studentApi.tickets, enabled });
+}
+
 export function useVehicles(enabled = true) {
   return useQuery({ queryKey: qk.vehicles, queryFn: adminApi.vehicles, enabled });
 }
@@ -73,6 +78,7 @@ export function useCancelBooking() {
     mutationFn: (id) => studentApi.cancelBooking(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.bookings });
+      qc.invalidateQueries({ queryKey: qk.tickets });
       qc.invalidateQueries({ queryKey: qk.trips });
     },
   });

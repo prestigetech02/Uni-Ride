@@ -24,4 +24,11 @@ export const studentApi = {
   // so the writable create field is not published. See API_MAPPING.md §3.1.
   createBooking: (payload) => api.post("/bookings/", payload).then(data),
   cancelBooking: (id) => api.post(`/bookings/${id}/cancel/`, {}).then(data),
+
+  // Tickets: the backend issues the ticket and the qr_token. The UI renders that
+  // token; it never makes one up. GET /tickets/{id}/qr_code/ returns the image.
+  tickets: () => api.get("/tickets/").then(data),
+  ticket: (id) => api.get(`/tickets/${id}/`).then(data),
+  ticketQrCode: (id) => api.get(`/tickets/${id}/qr_code/`).then(data),
+  verifyTicket: (payload) => api.post("/tickets/verify/", payload).then(data),
 };

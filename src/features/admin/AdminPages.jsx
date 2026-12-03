@@ -7,7 +7,10 @@ import {
 import { AppScreen, Initials, Pill, SegmentTabs, Toggle, cardClass } from "../../components/mobile";
 import { Button, ConfirmDialog, EmptyState, ErrorState, Input, LoadingState, Modal, Select, cn, useToast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
-import { adminBookingsSample, analyticsSample, dashboardSample, shuttlesSample, trackingSample, usersSample, USE_SAMPLE } from "../../data/sample";
+import {
+  adminBookingsSample, adminRoutesSample, adminTripsSample, analyticsSample, dashboardSample, demoAdmin, driversPickSample,
+  shuttlesSample, trackingSample, usersSample, vehiclesPickSample, USE_SAMPLE,
+} from "../../data/sample";
 import {
   useAdminChangeTripStatus, useBookings, useCreateDriver, useCreateRoute, useCreateTrip, useCreateVehicle, useDeleteTrip,
   useDrivers, useRoutes, useTrips, useUniversities, useUpdateVehicle, useVehicles,
@@ -19,6 +22,14 @@ import { BrandImage } from "../auth/AuthParts";
 const soft = "rounded-[10px] bg-[#eef4f2]";
 const bookingTone = { CONFIRMED: "green", COMPLETED: "blue", CANCELLED: "red", NO_SHOW: "grey", Upcoming: "green", Cancelled: "red" };
 const tripTone = { SCHEDULED: "yellow", BOARDING: "yellow", IN_PROGRESS: "blue", COMPLETED: "green", CANCELLED: "grey" };
+
+// Sample mode is a demo: a click must not fire a real request against a backend
+// the demo may not have. Tell the presenter instead.
+function demoBlocked(toast) {
+  if (!USE_SAMPLE) return false;
+  toast.info("Demo mode: this change is shown but not saved.");
+  return true;
+}
 
 function BusThumb({ className = "size-14" }) {
   return (
@@ -38,7 +49,8 @@ function FullName({ first, last, username }) {
 const statIcons = { bus: BusFront, users: Users, check: CheckCircle2, calendar: CalendarDays };
 
 export function AdminDashboard() {
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
+  const user = authUser || (USE_SAMPLE ? demoAdmin : null);
   const vehiclesQ = useVehicles(!USE_SAMPLE);
   const tripsQ = useTrips(!USE_SAMPLE);
   const bookingsQ = useBookings(!USE_SAMPLE);
@@ -182,6 +194,23 @@ export function ManageShuttles() {
     setFormError("");
     if (!form.registration_number.trim() || !form.brand.trim() || !form.model.trim() || !form.capacity) {
       setFormError("Registration number, brand, model and capacity are required.");
+      return;
+    }
+    if (USE_SAMPLE) {
+      // Demo: add the row locally so the flow is visible, but save nothing.
+      setSampleRows((list) => [
+        ...list,
+        {
+          id: Math.max(0, ...list.map((r) => r.id)) + 1,
+          name: form.registration_number.trim(),
+          sub: [form.brand, form.model].filter(Boolean).join(" "),
+          active: true,
+          capacity: Number(form.capacity),
+        },
+      ]);
+      toast.success("Shuttle added (demo — not saved).");
+      setOpen(false);
+      setForm(emptyVehicle);
       return;
     }
     createVehicle.mutate(
@@ -442,6 +471,7 @@ export function ManageUsers() {
       setFormError("Username, email and a password of at least 8 characters are required.");
       return;
     }
+    if (demoBlocked(toast)) return;
     createDriver.mutate(
       {
         username: form.username.trim(),
@@ -555,10 +585,10 @@ export function AdminSchedules() {
   const changeStatus = useAdminChangeTripStatus();
   const createRoute = useCreateRoute();
 
-  const trips = USE_SAMPLE ? [] : tripsQ.data || [];
-  const routes = USE_SAMPLE ? [] : routesQ.data || [];
-  const vehicles = vehiclesQ.data || [];
-  const drivers = driversQ.data || [];
+  const trips = USE_SAMPLE ? adminTripsSample : tripsQ.data || [];
+  const routes = USE_SAMPLE ? adminRoutesSample : routesQ.data || [];
+  const vehicles = USE_SAMPLE ? vehiclesPickSample : vehiclesQ.data || [];
+  const drivers = USE_SAMPLE ? driversPickSample : driversQ.data || [];
 
   function submitTrip(event) {
     event.preventDefault();
@@ -571,6 +601,7 @@ export function AdminSchedules() {
       setTripError("Arrival must be after departure.");
       return;
     }
+    if (demoBlocked(toast)) return;
     createTrip.mutate(
       {
         route_id: Number(tripForm.route_id),
@@ -597,6 +628,7 @@ export function AdminSchedules() {
       setRouteError("Name and code are required.");
       return;
     }
+    if (demoBlocked(toast)) return;
     createRoute.mutate(
       { name: routeForm.name.trim(), code: routeForm.code.trim(), description: routeForm.description.trim(), status: "ACTIVE" },
       {
@@ -643,10 +675,13 @@ export function AdminSchedules() {
                 <select
                   id={`status-${t.id}`}
                   value={t.status}
-                  onChange={(e) => changeStatus.mutate({ id: t.id, status: e.target.value }, {
-                    onSuccess: () => toast.success("Trip status updated."),
-                    onError: (error) => toast.error(error.message || "The backend rejected the status change."),
-                  })}
+                  onChange={(e) => {
+                    if (demoBlocked(toast)) return;
+                    changeStatus.mutate({ id: t.id, status: e.target.value }, {
+                      onSuccess: () => toast.success("Trip status updated."),
+                      onError: (error) => toast.error(error.message || "The backend rejected the status change."),
+                    });
+                  }}
                   className="rounded-md border border-line bg-white px-2 py-1 text-[9px] text-ink"
                 >
                   {["SCHEDULED", "BOARDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}
@@ -732,7 +767,7 @@ export function AdminSchedules() {
         loading={deleteTrip.isPending}
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
-          if (!deleting) return;
+          if (!deleting || demoBlocked(toast)) return;
           deleteTrip.mutate(deleting.id, {
             onSuccess: () => { toast.success("Trip deleted."); setDeleting(null); },
             onError: (error) => { toast.error(error.message || "Could not delete the trip."); setDeleting(null); },
@@ -764,7 +799,8 @@ function LogOutRow() {
 }
 
 export function AdminSettings() {
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
+  const user = authUser || (USE_SAMPLE ? demoAdmin : null);
   const toast = useToast();
   return (
     <AppScreen title="Settings" center>
