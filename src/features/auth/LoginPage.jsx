@@ -5,6 +5,7 @@ import { ArrowRight, GraduationCap, Lock, Mail, UserRound } from "lucide-react";
 import { Button } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { HOME_BY_ROLE } from "../../lib/constants";
+import { USE_SAMPLE } from "../../data/sample";
 import { AuthHeading, AuthInput, AuthScreen, Checkbox, Divider, FormError } from "./AuthParts";
 
 // One login screen, three looks from the Figma file: Student (matric number), Driver (driver ID), Admin (email).
@@ -30,6 +31,11 @@ export default function LoginPage({ variant = "student" }) {
 
   async function onSubmit({ identifier, password }) {
     setError("");
+    // Demo build: no backend, so any details open the matching area.
+    if (USE_SAMPLE) {
+      navigate(HOME_BY_ROLE[v.allowedRoles[0]] || "/", { replace: true });
+      return;
+    }
     try {
       // The backend's only login field is "username" (TokenObtainPair). Matric
       // number, driver ID and admin username all go in it; an admin email works
@@ -79,6 +85,11 @@ export default function LoginPage({ variant = "student" }) {
           </Link>
         </div>
         <FormError message={error} className="mt-3" />
+        {USE_SAMPLE && (
+          <p className="mt-3 text-center font-dm text-[12px] leading-4 text-ink-soft">
+            Demo mode — any details will open the screens.
+          </p>
+        )}
         <Button type="submit" size="lg" block loading={isSubmitting} className="mt-[27px] gap-[23px]">
           {v.submit} <ArrowRight className="size-5" strokeWidth={1.8} aria-hidden="true" />
         </Button>
