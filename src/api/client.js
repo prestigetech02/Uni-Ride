@@ -19,7 +19,12 @@ api.interceptors.request.use((config) => {
 // The contract says errors look like { error: { code, message, details } }, but Django REST Framework
 // can also send { detail: "..." } or { field: ["..."] }, so all three are handled.
 export function normalizeApiError(err) {
-  if (!err.response) return { status: 0, code: "NETWORK_ERROR", message: "Can't reach the server. Check your connection and try again." };
+  if (!err.response) {
+    // Show which address failed while developing. It answers "is it wired to the API
+    // or is the API down?" without opening the network tab.
+    const tried = import.meta.env.DEV && API_BASE_URL ? ` (tried ${API_BASE_URL})` : "";
+    return { status: 0, code: "NETWORK_ERROR", message: `Can't reach the server${tried}. Check your connection and try again.` };
+  }
   const { status, data } = err.response;
   if (data?.error?.message) return { status, ...data.error };
   if (typeof data?.detail === "string") return { status, code: "ERROR", message: data.detail };

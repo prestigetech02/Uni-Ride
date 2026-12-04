@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { cn, EmptyState } from "./ui";
 
 // Dark teal header (#073538, 132px) with a white panel that has 20px rounded top corners. Read from the Figma "Routes & schedule" frame.
-export function AppScreen({ title, center = false, back = true, right, children, className }) {
+export function AppScreen({ title, center = false, back = true, right, children, className, flush = false }) {
   const navigate = useNavigate();
   return (
     <div className="min-h-dvh bg-[#073538]">
@@ -16,8 +16,8 @@ export function AppScreen({ title, center = false, back = true, right, children,
         <h1 className={cn("absolute top-[66px] text-[22px] font-normal leading-7", center ? "inset-x-0 text-center" : "left-[62px]")}>{title}</h1>
         {right && <div className="absolute right-[29px] top-[62px]">{right}</div>}
       </header>
-      <div className="min-h-[calc(100dvh-132px)] rounded-t-[20px] bg-white pb-[100px] pt-[14px]">
-        <div className={cn("mx-auto w-full max-w-[440px] px-[29px]", className)}>{children}</div>
+      <div className={cn("min-h-[calc(100dvh-132px)] rounded-t-[20px] bg-white", flush ? "overflow-hidden" : "pb-[100px] pt-[14px]")}>
+        <div className={cn("mx-auto w-full max-w-[440px]", flush ? "" : "px-[29px]", className)}>{children}</div>
       </div>
     </div>
   );

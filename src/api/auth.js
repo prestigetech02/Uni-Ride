@@ -1,37 +1,47 @@
 import api from "./client";
 
-// Endpoints the backend dev has confirmed: register, login, token/refresh, me, logout.
-// The others (verify-email, resend-otp, password-reset) come from the contract and are not live yet.
-// TODO(swagger): confirm every field name below in /api/docs/ before relying on it.
+// Verified against the live schema (2026-11-28). login/register/me/refresh/logout
+// exist. The OTP and password-reset paths DO NOT exist on this backend (404), so
+// screens must show a clear message instead of pretending they worked.
 export const authApi = {
   async login({ username, password }) {
+    // POST /auth/login/ returns { access, refresh } only — no user object.
     const { data } = await api.post("/auth/login/", { username, password });
-    // The contract shows { user, tokens: { access, refresh } }; plain JWT returns { access, refresh }. Accept both.
-    return { tokens: data.tokens || { access: data.access, refresh: data.refresh }, user: data.user || null };
+    return { tokens: { access: data.access, refresh: data.refresh }, user: null };
   },
+
   async register(payload) {
+    // StudentRegistration: username, email, password, password_confirm required;
+    // first_name, last_name, phone_number, university optional.
     const { data } = await api.post("/auth/register/", payload);
     return data;
   },
+
   async me() {
     const { data } = await api.get("/auth/me/");
     return data;
   },
+
   async logout(refresh) {
     await api.post("/auth/logout/", { refresh });
   },
+
+  // --- Not implemented by this backend (schema has no such paths) ---
   async verifyEmail({ email, otp }) {
     const { data } = await api.post("/auth/verify-email/", { email, otp });
     return data;
   },
+
   async resendOtp({ email }) {
     const { data } = await api.post("/auth/resend-otp/", { email });
     return data;
   },
+
   async requestPasswordReset({ email }) {
     const { data } = await api.post("/auth/password-reset/", { email });
     return data;
   },
+
   async confirmPasswordReset({ email, otp, new_password }) {
     const { data } = await api.post("/auth/password-reset/confirm/", { email, otp, new_password });
     return data;

@@ -11,12 +11,15 @@ export function BrandImage({ src, alt = "", className, style, fallback = null })
 
 // The logo picture (without its thin bottom line) plus the "Safe Rides" line as real bold text, so it stays readable at phone size.
 export function Logo({ className = "w-[143px] [@media(max-height:800px)]:w-[108px]", tagline = true }) {
+  // cn() only joins strings, so a caller's "h-9" and the base "h-auto" would both
+  // apply and the stylesheet order would decide. Drop h-auto when the caller sizes it.
+  const callerSetsHeight = /(^|\s)h-/.test(className);
   return (
     <div className="inline-flex flex-col items-center">
       <BrandImage
         src="/images/logo.png"
         alt="CFluxShuttle"
-        className={cn("h-auto object-contain", className)}
+        className={cn(callerSetsHeight ? "object-contain" : "h-auto object-contain", className)}
         fallback={
           <span className="inline-flex items-center text-[28px] font-extrabold text-primary">
             CFlux<span className="text-accent">Shuttle</span>
