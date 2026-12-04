@@ -39,6 +39,7 @@ function Unavailable({ title, message }) {
 
 function UniversityNotice() {
   const { user } = useAuth();
+  if (USE_SAMPLE) return null;
   if (user?.university) return null;
   return (
     <div className="mt-4 rounded-[10px] border border-[#f4b400]/40 bg-[#fff8d6] px-3 py-2 text-[10px] leading-4 text-ink">

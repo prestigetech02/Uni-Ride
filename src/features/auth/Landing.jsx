@@ -56,12 +56,12 @@ export default function Landing() {
             onClick={() => setMenu((v) => !v)}
             aria-label={menu ? "Close menu" : "Open menu"}
             aria-expanded={menu}
-            className="absolute right-[47px] top-[75px] text-primary"
+            className="absolute right-[26px] top-[24px] text-primary"
           >
             {menu ? <X className="size-7" strokeWidth={2} /> : <Menu className="size-7" strokeWidth={2} />}
           </button>
           {menu && (
-            <nav className="absolute right-[24px] top-[110px] z-20 flex w-44 flex-col rounded-xl border border-black/10 bg-white p-2 shadow-lg">
+            <nav className="absolute right-[26px] top-[58px] z-20 flex w-44 flex-col rounded-xl border border-black/10 bg-white p-2 shadow-lg">
               <Link to="/login" className="rounded-lg px-3 py-2 font-dm text-sm hover:bg-surface">Log in</Link>
               <Link to="/signup" className="rounded-lg px-3 py-2 font-dm text-sm hover:bg-surface">Create account</Link>
               <Link to="/driver/login" className="rounded-lg px-3 py-2 font-dm text-sm hover:bg-surface">Driver login</Link>
