@@ -171,6 +171,7 @@ const STEP_LABEL = { SCHEDULED: "Start boarding", BOARDING: "Start trip", IN_PRO
 export function TripDetails() {
   const { tripId } = useParams();
   const toast = useToast();
+  const [sampleStatus, setSampleStatus] = useState(driverTripSample.status);
   const tripQ = useTrip(USE_SAMPLE ? null : tripId);
   const trip = USE_SAMPLE ? driverTripSample : tripQ.data;
   const routeQ = useRoute(USE_SAMPLE ? null : trip?.route_id);
@@ -199,7 +200,7 @@ export function TripDetails() {
   }
 
   const view = USE_SAMPLE
-    ? trip
+    ? { ...trip, status: sampleStatus }
     : {
         id: trip.id,
         route: trip.route_name,
@@ -219,7 +220,9 @@ export function TripDetails() {
 
   function advance() {
     if (USE_SAMPLE) {
-      toast.info("Demo mode: the trip stays as it is.");
+      // Demo: move the trip on screen so the flow is visible, but save nothing.
+      setSampleStatus(next);
+      toast.success(`Trip marked ${humanize(next).toLowerCase()} (demo — not saved).`);
       return;
     }
     changeStatus.mutate(
@@ -238,7 +241,7 @@ export function TripDetails() {
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 flex-1 truncate text-[13px] font-bold text-ink">{view.route}</p>
             <Pill tone={tripTone[view.status] || "grey"} className="text-[8px]">
-              {USE_SAMPLE ? view.status : humanize(view.status)}
+              {humanize(view.status)}
             </Pill>
           </div>
           <p className="mt-1 text-[10px] text-ink-soft">{view.departs} → {view.arrives}</p>
@@ -503,9 +506,11 @@ export function Support() {
 // ---------- Live trip ----------
 const NEXT_STATUS = { SCHEDULED: "BOARDING", BOARDING: "IN_PROGRESS", IN_PROGRESS: "COMPLETED" };
 const ACTION_LABEL = { SCHEDULED: "Start Boarding", BOARDING: "Start Trip", IN_PROGRESS: "Complete Trip" };
+const STATUS_WORD = { SCHEDULED: "Scheduled", BOARDING: "Boarding", IN_PROGRESS: "Trip in progress", COMPLETED: "Trip completed", CANCELLED: "Trip cancelled" };
 
 export function LiveTrip() {
   const toast = useToast();
+  const [sampleStatus, setSampleStatus] = useState("BOARDING");
   const tripsQ = useTrips(!USE_SAMPLE);
   const changeStatus = useChangeTripStatus();
 
@@ -521,9 +526,17 @@ export function LiveTrip() {
     status: active.status,
     departure: active.departure_time,
   };
-  const nextStatus = active ? NEXT_STATUS[active.status] : null;
+  const status = USE_SAMPLE ? sampleStatus : active?.status;
+  const nextStatus = status ? NEXT_STATUS[status] : null;
 
   function advance() {
+    if (USE_SAMPLE) {
+      // Demo: move the trip on screen so the flow is visible, but save nothing.
+      if (!nextStatus) return;
+      setSampleStatus(nextStatus);
+      toast.success(`Trip marked ${humanize(nextStatus).toLowerCase()} (demo — not saved).`);
+      return;
+    }
     if (!active || !nextStatus) return;
     changeStatus.mutate(
       { id: active.id, status: nextStatus },
@@ -546,16 +559,16 @@ export function LiveTrip() {
             <div className="flex items-center gap-3 rounded-lg bg-[#eef4f2] p-2.5">
               <span className="grid size-9 place-items-center rounded-full bg-[#dcefe8] text-primary"><Car className="size-5" aria-hidden="true" /></span>
               <div>
-                <p className="text-[10px] font-medium text-ink">{USE_SAMPLE ? "Trip in Progress" : `${humanize(t.status)} · ${t.route}`}</p>
+                <p className="text-[10px] font-medium text-ink">{USE_SAMPLE ? STATUS_WORD[status] : `${humanize(t.status)} · ${t.route}`}</p>
                 <p className="text-[8px] text-ink-soft">{USE_SAMPLE ? `Arriving at ${t.stop} in ~ ${t.minutes} mins` : `${t.stop}${t.departure ? ` · departs ${formatTime(t.departure)}` : ""}`}</p>
               </div>
             </div>
             {nextStatus ? (
               <button type="button" onClick={advance} disabled={changeStatus.isPending} className="mt-3 h-10 w-full rounded-md bg-primary text-[10px] font-semibold text-white disabled:opacity-60">
-                {changeStatus.isPending ? "Saving..." : ACTION_LABEL[active.status]}
+                {changeStatus.isPending ? "Saving..." : ACTION_LABEL[status]}
               </button>
             ) : (
-              <p className="mt-3 rounded-md bg-surface px-3 py-2 text-center text-[9px] text-ink-soft">{USE_SAMPLE ? "Start Trip needs the backend trips endpoint." : "This trip is finished. Nothing left to do."}</p>
+              <p className="mt-3 rounded-md bg-surface px-3 py-2 text-center text-[9px] text-ink-soft">This trip is finished. Nothing left to do.</p>
             )}
           </div>
         </div>
