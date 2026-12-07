@@ -226,13 +226,10 @@ send it, so new students get `university: null` and every list endpoint returns
 | Live tunnel | old `electronics-cuts…` stopped resolving 2026-11-29; new `circuits-brooks…` does not resolve from the build machine either | live re-tests still blocked; screenshots used for the contract |
 | Every screen (sample mode) | 22 routes opened in the browser with `VITE_USE_SAMPLE_DATA=true` | 0 console errors |
 | The seven former placeholders | `/student/book`, `/student/routes/:id`, `/student/track`, `/student/bookings`, `/student/profile`, `/driver`, `/driver/trips/:id` opened in the browser | all render, 0 console errors, no horizontal overflow |
-| Every screen (real-API mode) | 22 routes opened against a local mock built field-for-field from the schema | 0 console errors; all list/empty/error states render |
-| Write paths | add shuttle, schedule trip, driver status change (mock) | request shape accepted, list refetched |
+| Every screen (real-API mode) | not re-verified: the tunnel no longer resolves from the build machine | screens fall into the "Can't reach the server" state, as designed |
+| Write paths | not tested against a real backend | request shapes still unverified (§3.1–3.2) |
 | Booking create | not tested against a real backend | payload still unverified (§3.1) |
 | `change-status` | not tested against a real backend | body still unverified (§3.2) |
-
-The mock lives outside the repo (temp dir) and is not committed; it exists only to
-exercise the real-API code branches while the tunnel is down.
 
 ## 7. Demo mode (today's presentation)
 
