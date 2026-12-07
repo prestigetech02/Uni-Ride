@@ -146,12 +146,17 @@ No payment endpoints. Payment screens cannot display or verify an amount.
 → Payment flow is blocked end-to-end; `Booking.status = CONFIRMED` is the only
 proxy for "booked", and it is not a payment status.
 
-### 3.4 No ticket / QR contract
-`booking_reference` is a server-issued UUID and is the only token available.
-There is no ticket object, no signed QR payload, no validity window and no
-validate endpoint. The ticket screen renders a QR of `booking_reference` and
-labels it as unverifiable. Do not treat it as a boarding pass until the backend
-adds a signed token + validate endpoint.
+### 3.4 Ticket / QR contract is undocumented
+The ticket endpoints exist (re-read 2026-12-03): `GET /tickets/`,
+`GET /tickets/{id}/`, `GET /tickets/{id}/qr_code/`, `POST /tickets/verify/`.
+What is **not** documented:
+- what `POST /tickets/verify/` accepts (`qr_token`? `ticket_number`? `code`?) and
+  returns (a `valid` flag? the ticket? an error when invalid?),
+- whether verification also marks the ticket `USED` or needs a second call,
+- the `qr_code` response type (PNG/SVG image, or JSON data) and what it encodes.
+→ The ticket screen renders the backend `qr_token` from `GET /tickets/` and never
+invents one. The verify and QR-image wrappers are written but unused until the
+contract is confirmed.
 
 ### 3.5 Registration leaves `university` null
 `university` is optional on `StudentRegistration`. The current sign-up form did not
