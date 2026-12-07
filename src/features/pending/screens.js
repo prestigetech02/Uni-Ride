@@ -1,4 +1,5 @@
-// Every screen in the Figma file that is not built yet. "node" is the Figma id: open it with ?node-id=135-354 style links.
+// Every screen in the Figma file, in link order. Screens in App's `built` map render;
+// the rest show the NotBuilt placeholder with their Figma id so they are easy to find.
 export const pendingScreens = {
   student: [
     { path: "", title: "Student home dashboard", node: "135:354" },

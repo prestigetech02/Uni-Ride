@@ -35,7 +35,7 @@ export default function VerifyCode() {
       await authApi.verifyEmail({ email, otp: code });
       navigate("/success?type=account", { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError(err.status === 404 || err.status === 405 ? "Email verification is not available on this backend yet. You can log in with the account you just created." : err.message);
     } finally {
       setBusy(false);
     }
@@ -49,7 +49,7 @@ export default function VerifyCode() {
       setInfo("A new code has been sent.");
       restart();
     } catch (err) {
-      setError(err.message);
+      setError(err.status === 404 || err.status === 405 ? "Resending codes is not available on this backend yet." : err.message);
     }
   }
 

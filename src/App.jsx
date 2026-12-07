@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "./components/ui";
+import { queryClient } from "./lib/queryClient";
 import { AuthProvider } from "./context/AuthContext";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
 import { ROLES } from "./lib/constants";
@@ -14,25 +16,42 @@ import VerifyCode from "./features/auth/VerifyCode";
 import ForgotPassword from "./features/auth/ForgotPassword";
 import NewPassword from "./features/auth/NewPassword";
 import SuccessPage from "./features/auth/SuccessPage";
-import { BankTransfer, MyTicket, PaymentMethod, PaymentSuccess, Processing, RoutesSchedule } from "./features/student/StudentPages";
-import { AdminBookings, AdminDashboard, AdminMore, AdminSettings, Analytics, ManageShuttles, ManageUsers } from "./features/admin/AdminPages";
-import { DriverProfile, DriverSchedule, DriverTrips, Support } from "./features/driver/DriverPages";
+import ScreenIndex from "./features/dev/ScreenIndex";
+import { BankTransfer, ConfirmRide, MyBookings, MyTicket, PaymentMethod, PaymentSuccess, Processing, RouteDetails, RoutesSchedule, StudentHome, StudentProfile, TrackShuttle } from "./features/student/StudentPages";
+import { AdminBookings, AdminDashboard, AdminMore, AdminSchedules, AdminSettings, Analytics, LiveTracking, ManageShuttles, ManageUsers } from "./features/admin/AdminPages";
+import { DriverHome, DriverProfile, DriverSchedule, DriverTrips, LiveTrip, Support, TripDetails } from "./features/driver/DriverPages";
 
 // Screens that are built. Anything else in pendingScreens still shows the "not built yet" placeholder.
 const built = {
   student: {
+    "": <StudentHome />,
+    book: <ConfirmRide />,
     routes: <RoutesSchedule />,
+    "routes/:routeId": <RouteDetails />,
+    track: <TrackShuttle />,
+    bookings: <MyBookings />,
+    profile: <StudentProfile />,
     payment: <PaymentMethod />,
     "payment/bank": <BankTransfer />,
     processing: <Processing />,
     "booking-success": <PaymentSuccess />,
     ticket: <MyTicket />,
   },
-  driver: { trips: <DriverTrips />, schedule: <DriverSchedule />, profile: <DriverProfile />, support: <Support /> },
+  driver: {
+    "": <DriverHome />,
+    live: <LiveTrip />,
+    trips: <DriverTrips />,
+    "trips/:tripId": <TripDetails />,
+    schedule: <DriverSchedule />,
+    profile: <DriverProfile />,
+    support: <Support />,
+  },
   admin: {
     "": <AdminDashboard />,
+    tracking: <LiveTracking />,
     shuttles: <ManageShuttles />,
     bookings: <AdminBookings />,
+    schedules: <AdminSchedules />,
     analytics: <Analytics />,
     users: <ManageUsers />,
     settings: <AdminSettings />,
@@ -56,6 +75,7 @@ function areaRoutes(area) {
 
 export default function App() {
   return (
+    <QueryClientProvider client={queryClient}>
     <ToastProvider>
       <BrowserRouter>
         <AuthProvider>
@@ -73,6 +93,8 @@ export default function App() {
               <Route path="/new-password" element={<NewPassword />} />
               <Route path="/success" element={<SuccessPage />} />
               <Route path="/support" element={<Support />} />
+              {/* Developer-only list of every screen. Not included in built or deployed sites. */}
+              {import.meta.env.DEV && <Route path="/screens" element={<ScreenIndex />} />}
 
               <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} />}>
                 <Route path="/student" element={<RoleShell area="student" />}>{areaRoutes("student")}</Route>
@@ -90,5 +112,6 @@ export default function App() {
         </AuthProvider>
       </BrowserRouter>
     </ToastProvider>
+    </QueryClientProvider>
   );
 }
